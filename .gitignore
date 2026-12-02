@@ -1,8 +1,27 @@
+# Python
 __pycache__/
-*.pyc
-*.zip
-# sei_post run outputs and caches
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# sei_post run products
 sei_post_outputs/
-cache*/
+sei_post_outputs_*/
 *.pkl
+*.pickle
+species_dictionary_updated.tsv
+
+# figures / tables written by the pipeline
+figures/
+source_data/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# archives and raw trajectories are kept out of git
+*.zip
+cache*/
 *.extxyz

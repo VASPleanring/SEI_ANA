@@ -1,0 +1,220 @@
+# sei_post v3 input file. Every key is optional except `groups`.
+# Paths: one directory per case (containing trajectories/stage_<s>_md_<r>.extxyz); the
+# simulator's evolution_summary.json and neb_paths/ are read when present.
+
+output_dir: sei_post_outputs     # per-case caches are reused on re-runs
+workers: 8                      # processes for the per-case analysis
+frame_stride: 1                 # 1 = every dumped frame (100 fs in sei_akmc_v3)
+formats: [png, pdf]             # figure formats; PNG is written at 600 dpi
+group_order: [LiFSI, LiPF6, "LiFSI:LiPF6", "LiPF6(1M)","LiPF6_MD","LiFSI_MD","MIX_MD","LiPF61M_MD"]
+#
+
+groups:
+  LiFSI:
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/FSI_1
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/FSI_2
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/FSI_3
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/FSI_1
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/FSI_2
+  LiPF6:
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/PF6_1
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/PF6_2_long3_2
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/PF6_3
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/PF6_2
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/PF6_3
+  "LiFSI:LiPF6":
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/MIX_1
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/MIX_3
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/MIX_1
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/MIX_2
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/MIX_3_long3
+  "LiPF6(1M)":
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/RES_ALL3/PF6_1.0M_3_agin
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/RES_ALL3/PF6_1.0M_1
+    #- /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/RES_ALL3/PF6_1.0M_2
+    - /home03/alywin/big700test/LiPF6_First/BIG_MD_KMC/agin/RES_ALL3/PF6_1.0M_3
+    
+
+species_dictionary:
+  path: species_dictionary.tsv   # your P/R/O/I/G table; new species are appended to
+                                 # <output_dir>/species_dictionary_updated.tsv (never edited in place)
+  new_organic: auto              # auto | R | O : class of a newly found organic species
+  show_charge: true
+  h_match: prefer              # prefer: rows that write all H positions are matched by H positions first | off
+
+windows:                         # absolute MD-time windows for RDF / CN (see export.py)
+  n_windows: 4
+  min_final_cases: 4            # the final window keeps at least this many cases
+  min_window_coverage: 0.9
+  final_window_ps: 20.0         # 'final state' = last 20 ps of each case
+
+transport:
+  pin_inorg_frac: 0.5           # G0: inorganic-coordinated for >= this fraction of time ...
+  pin_span_A: 1.25              # ... and never farther than this from its start
+  mode_lag_ps: 1.0              # lag of the rattle / hop / vehicular classification
+  residence_gap_ps: 0.5         # contacts separated by <= this gap are one residence
+
+network:
+  min_top_n: 30
+  top_n: 30                    # key network: the 21 strongest species + all force_ids + their routes
+  min_net_events: 2
+  edge_labels: none   # backbone | all | none
+  # ---- species selection (v6.4) -------------------------------------------------
+  force_ids: [O55, O49, R110, R186, R187, R192, O84,52]   # always drawn (with their route from the initial molecules)
+  route_targets: []             # products whose route from the initial molecules is drawn / listed (IDs)
+  top_products: 10              # number of main final products added (most copies in the last frame)
+  #hide_ids: [R106, O56, R191]   # never drawn in any network figure or route atlas
+  charge_overrides: {I7: x-, I5: x-, I28: x-, I15: x-, I25: x-, I43: x-}   # write 'ID: x-' (space after ':')
+  designs: [A, B, C, D, E]      # A layered, B time x chemistry lanes, C radial, D Sankey, E route atlas
+  styles: []                    # older extra styles (stage, compact, routes)
+  edge_color: light             # light: one light colour, width = events; time: reaction stage colours
+  edge_alpha: 0.45
+  precursor_order: [P1, P2, P3] # EC (P1) on top of the precursor column
+  text_only_classes: [inorganic, gas]   # e.g. CO3 2-, C2H4, CO, Cx: formula + ID, no structure
+  display_smiles: {}            # extra textbook structures, e.g. {P4: "O=C1OC=CO1"}; P1/P2/P3 built in
+  forced_layout: inline        # inline: one key network (default); combined: a + b panels; separate: Fig3 + Fig3b
+  forced_keep: 3                # inputs and outputs shown per requested species in panel b
+  combined_max_height_mm: 240   # page height of the combined figure (overflow of panel b -> _p2, _p3)
+  node_frame: none              # none | key | all
+  column_labels: false          # 'Precursors, Step 1 ...' above the columns
+  legend: false                 # main-route / other-flux legend
+  scopes: groups                # one SI network per ensemble, plus the all-case network
+  width_mm: 183
+  max_height_mm: 260
+  gap_y_mm: 4.0                 # vertical gap between species
+  layout_restarts: 64           # crossing minimisation restarts
+  panel_label: ""
+  structure_scale: 1.4
+  min_structure_scale: 1.4
+  fit_page: false
+  col_gap_first_mm: 18
+  col_gap_mm: 9
+  col_gap_last_mm: 5
+  col_gap_last_n: 2
+  fig3_all:
+    hide_ids: [I2, I3, R139,R135,R216,O73,R209,R109,O69]
+    page: free (247, 247)          # a4_landscape 247 x 183 mm | a4_portrait 183 x 247 mm | free (width_mm, max_height_mm)
+    fit_page:  true #false            # shrink the drawings (never the text) until the network fits the page
+    structure_scale: 2.6        # drawing size (bond length = 0.15 in x scale); start value of fit_page 1.6
+    min_structure_scale: 1.2    # smallest drawing size fit_page may use 0.8
+    bond_lw_pt: 1.5             # bond line width of the drawings (pt)
+    atom_label_bold: true       # bold element labels in the drawings
+    atom_label_pt_min: 6.5      # element labels in the drawings: smallest size (pt)
+    atom_label_pt_max: 8.0      # element labels in the drawings: largest size (pt)
+    id_pt: 11                   # species ID under each drawing (pt)
+    formula_pt: 8.5             # formula next to the ID (pt)
+    textnode_pt: 11.5           # formula-only species (inorganic, gas) (pt)
+    node_max_w_mm: 34           # largest cell of one species (mm)
+    node_max_h_mm: 30
+    col_gap_first_mm: 12        # gap after the precursor column (mm)
+    col_gap_mm: 7               # other column gaps (mm)
+    col_gap_wide_n: 4           # the first n gaps are at least col_gap_wide_mm
+    col_gap_wide_mm: 12
+    col_gap_last_mm: 6          # gaps before the last col_gap_last_n columns
+    col_gap_last_n: 2
+    gap_y_mm: 3.0               # vertical gap between species (mm)
+    edge_lw_min: 0.6            # arrow width of the weakest / strongest step (pt)
+    edge_lw_max: 3.4
+    old_id_figure: true         # also write Fig3_network_all_oldID (dictionary IDs, same layout)
+
+species:
+  heatmap_top_n: 16
+
+# v6: two-threshold bonds (formed at d <= on x cut-off, broken only at d > off x cut-off)
+bond_hysteresis:
+  enabled: true
+  on_scale: 1.0
+  off_scale: 1.12
+
+# v6: a round restart is a jump when its median or p99 displacement exceeds factor x the largest
+# frame-to-frame value inside the new round; events there are labelled round_jump and excluded
+round_jump:
+  factor: 1.25
+
+# v6.3: restart jumps re-judged at report time (no re-analysis); events at jumps stay in the chain
+round_jump_rule:
+  median_factor: 1.6
+  p99_factor: 2.5
+  exclude_events: false
+
+dpi: 600
+
+# v6.6: local order of the Li-rich interphase (STEINHARDT_DESIGN.md section 12; step 'order')
+order_bop:
+  enabled: true
+  dt_ps: 10.0                   # analyse one frame every dt_ps
+  thermal_sigma_A: [0.10, 0.15] # thermal displacements of the reference lattices (pooled)
+  d6_threshold: 0.70            # solid-like bond
+  xi: 7                         # solid-like site: >= xi solid-like bonds
+  min_nn: {F: 10, O: 10, Li: 12}   # complete shell (own SANN neighbours)
+  neighbor_complete_frac: 0.8   # ... and this share of the neighbours complete too
+  cluster_min: 10               # nucleation: largest cluster >= cluster_min for 5 analysed frames
+  shell_rc_A: 2.6               # Li within this distance of an F-/O2- form its shell
+  shell_rc_sensitivity: [2.4, 2.8]
+  shell_sigma_A: [0.10, 0.20]   # thermal displacements of the ideal polyhedra (reference distributions)
+  li_min_nn: 8                  # Li sublattice: complete shell
+  coherence_d6: 0.70            # two anion shells sharing a Li are orientation-coherent above this d6
+  coherence_sensitivity: [0.6, 0.8]
+  li_anion_A: 2.6               # metallic Li: no F/O within li_anion_A ...
+  li_li_A: 3.4                  # ... and >= li_min_li Li within li_li_A
+  li_min_li: 8
+
+# v6.7: radial distribution functions at four moments of every trajectory (step 'rdf'); each moment is averaged
+# over window_ps of frames. MD+kMC: start, end of stage 1, end of the stage nearest to 1000 ps, end.
+# Pure MD (no stages): the t_ps values are used instead.
+rdf_snapshots:
+  window_ps: 5.0
+  frame_stride: 2
+  pairs: [Li-F, Li-O, Li-Li, Li-C, Li-S, Li-P]
+  points:
+    - {label: initial, at: start}
+    - {label: end of first MD stage, stage_end: 1, t_ps: 120}
+    - {label: middle (~1000 ps), stage_end_near: 1000, t_ps: 1000}
+    - {label: final, at: end}
+
+# v6.7: pure MLFF-MD trajectories. Put them in their own group, e.g.
+#   groups:
+#     LiFSI-MD: [/path/to/pure_md_case]      # folder with any *.extxyz / *.xyz (natural order), or one file
+# A group whose name equals an MD+kMC group plus an 'MD' token is compared with it automatically (step 'compare');
+# or list the pairs explicitly:
+compare:
+  #pairs: []                     # e.g. [[LiFSI, LiFSI-MD], [LiPF6, LiPF6-MD]]
+  pairs: [[LiFSI, LiFSI_MD], [LiPF6, LiPF6_MD], ["LiFSI:LiPF6", MIX_MD], ["LiPF6(1M)", LiPF61M_MD]]
+
+# v6.13: union reaction networks with reaction time (step 'union'; also drawn with --only network).
+# Fig3U_all_all_species: every species with net flux >= all.min_net_events; Fig3U_all_key_products: main products
+# and their routes. Every key of the network: block may be set inside 'all:' or 'key:' (README section 25).
+network_union:
+  enabled: true
+  figures: [all, key]
+  scopes: all                   # all: one union of every case in this YAML; groups: also one per electrolyte
+  methods: all                  # all | MD+kMC | MD
+  time: median                  # arrow colour: median | first MD time of the step
+  node_time: true               # tag above every species: median time at which it is formed
+  time_range_ps: null           # e.g. [0.5, 2000]; null = from the data
+  bond_lw_pt: 1.0               # bond lines of the structures in these figures
+  all:
+    min_net_events: 1
+    extra_hide_ids: [I2, I3]      # F- and O2- left out of the all-species figure
+    keep_in: 2
+    keep_out: 2
+    width_mm: 360
+    structure_scale: 0.9
+  key:
+    top_products: 10
+    include_force_ids: true
+    extra_ids: []
+    width_mm: 183
+    max_height_mm: 260
+    structure_scale: 1.05
+
+
+# v6.14: species renumbered 1, 2, 3, ... in every table and figure; the old dictionary IDs (O55, I27, ...) stay
+# valid in this file and are listed next to the new ones in species_id_map.csv
+species_ids:
+  enabled: true
+  prefix: "ID-"                 # ID-001, ID-002 ...; "" gives 1, 2, ...
+  pad: 3
+  order: class_first_seen       # class_first_seen | first_seen | class | abundance
+# v6.14: reaction stages: I 0-120 ps, II 120 ps - 1 ns, III > 1 ns (null = end of the longest run)
+reaction_stages_ps: [0, 120, 1500, null]

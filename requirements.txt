@@ -1,0 +1,7 @@
+# Third-party dependencies of sei_post (Python >= 3.9)
+numpy>=1.22
+pandas>=1.5
+scipy>=1.9
+matplotlib>=3.6
+PyYAML>=6.0
+rdkit>=2022.09        # 2D structure depiction and SMILES handling for the reaction networks
