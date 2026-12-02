@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.zip
+# sei_post run outputs and caches
+sei_post_outputs/
+cache*/
+*.pkl
+*.extxyz
