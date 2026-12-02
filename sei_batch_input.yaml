@@ -60,7 +60,7 @@ network:
   min_net_events: 2
   edge_labels: none   # backbone | all | none
   # ---- species selection (v6.4) -------------------------------------------------
-  force_ids: [O55, O49, R110, R186, R187, R192, O84,52]   # always drawn (with their route from the initial molecules)
+  force_ids: [O55, O49, R110, R186, R187, R192, O84]   # always drawn (with their route from the initial molecules)
   route_targets: []             # products whose route from the initial molecules is drawn / listed (IDs)
   top_products: 10              # number of main final products added (most copies in the last frame)
   #hide_ids: [R106, O56, R191]   # never drawn in any network figure or route atlas
