@@ -168,8 +168,8 @@ rdf_snapshots:
   pairs: [Li-F, Li-O, Li-Li, Li-C, Li-S, Li-P]
   points:
     - {label: initial, at: start}
-    - {label: end of first MD stage, stage_end: 1, t_ps: 120}
-    - {label: middle (~1000 ps), stage_end_near: 1000, t_ps: 1000}
+    - {label: end of the initial MD stage, stage_end: 1, t_ps: 120}
+    - {label: middle, clock_middle: true, t_ps: 1000}   # v6.27: stage end nearest the log-middle of the MD + kMC time
     - {label: final, at: end}
 
 # v6.7: pure MLFF-MD trajectories. Put them in their own group, e.g.

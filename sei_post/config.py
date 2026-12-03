@@ -39,7 +39,7 @@ DEFAULTS = {
                       "atom_label_bold": True, "edge_alpha": 0.85, "edge_lw_min": 0.5, "edge_lw_max": 3.4,
                       "all": {"style": "tree", "top_n": 999, "min_net_events": 1, "keep_in": 2, "keep_out": 2,
                               "page_mm": [177.8, 215], "id_pt": 7.5, "formula_pt": 6.5, "row_mm": 5.0,
-                              "width_mm": 360, "alt_frac": 0.6, "max_alt": 1, "max_height_mm": 250,
+                              "width_mm": 177.8, "alt_frac": 0.6, "max_alt": 1, "max_height_mm": 215,
                               "extra_hide_ids": ["I2", "I3"],
                               "structure_scale": 0.9, "gap_y_mm": 5.5},
                       "key": {"top_products": 10, "include_force_ids": True, "extra_ids": [], "keep_in": 1,

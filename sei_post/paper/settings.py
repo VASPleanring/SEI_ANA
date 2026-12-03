@@ -55,6 +55,9 @@ PAPER_DEFAULTS = {
     # ------------------------------------------------------------ Fig 5 (v6.21)
     "depth_bin_A": 1.0,            # Fig 5b: bins of the opening height (pooled over all trajectories)
     "depth_range_A": [-2.0, 30.0],
+    # v6.27: species IDs written under the Fig 5a scheme (checked against species_registry.csv by formula)
+    "fig5_ids": {"EC": "ID-001", "acyl_open": "ID-004", "alkyl_open": "ID-005", "CO": "ID-173",
+                 "glycolate": "ID-092", "C2H4": "ID-174", "CO3": "ID-154"},
     "fig5_env_metric": "z_rel_A",  # Fig 5d: z_rel_A (opening height) | d_metal_Li_A (distance to metallic Li)
     # ------------------------------------------------------------ SI: CO evolution (co_evolution.py)
     "co_evolution": True,          # follow the C and the O of every CO formed from the EC carbonyl to the last frame

@@ -85,6 +85,11 @@ def main():
                                            if not r["figure"].startswith(("Fig3U_all_all", "FigS1b")))),
         ("Fig06 a from the PaperFig3b table", "PaperFig3b (same table" in
          open(os.path.join(fig, "Fig06_ensemble_sei_growth_notes.txt")).read()),
+        ("Fig3_network_designed written", os.path.isfile(os.path.join(fig, "Fig3_network_designed.png"))),
+        ("Fig3U key products clear variant written",
+         os.path.isfile(os.path.join(fig, "Fig3U_all_key_products_clear.png"))),
+        ("RDF windows carry the MD + kMC time", "window_mid_clock_ps" in
+         open(os.path.join(fig, "source_data", "rdf_snapshot_summary.csv")).readline()),
         ("no FAIL in the logs", "[FAIL]" not in log1 + log2 and "Traceback" not in log1 + log2),
     ]
     bad = 0

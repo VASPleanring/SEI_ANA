@@ -3,9 +3,13 @@
 Moments (rdf_snapshots.points; each averaged over window_ps of frames, not a single frame):
   initial configuration      first window_ps of the trajectory
   end of the first MD stage  last window_ps of stage 1 (MD+kMC); pure MD: the window ending at t_ps (120 ps)
-  middle                     last window_ps of the stage whose end is nearest to stage_end_near (1000 ps);
+  middle                     v6.27 (clock_middle: true): last window_ps of the stage whose end lies nearest (on the
+                             log MD + kMC time axis) to the geometric middle between the end of the first MD stage
+                             and the end of the trajectory; stage_end_near: the stage end nearest an MD time;
                              pure MD: the window centred on t_ps
   final                      last window_ps of the trajectory
+Every window is reported with its MD time and its MD + kMC time (window_mid_clock_ps); the figure legend gives the
+median MD + kMC time of each moment over the cases.
 g(r) of centre-neighbour pairs (default centres: mobile Li; fixed Li are neighbours only) with the slab
 normalisation used everywhere in the package: x, y periodic, z open; the ideal-gas reference counts only the
 part of each spherical shell inside the z-range occupied by the neighbour species (Archimedes' hat-box).
@@ -29,11 +33,11 @@ from scipy.spatial import cKDTree
 DEFAULTS = {"enabled": True, "window_ps": 5.0, "frame_stride": 2, "r_max": 8.0, "dr": 0.05,
             "pairs": ["Li-F", "Li-O", "Li-Li", "Li-C", "Li-S", "Li-P"], "centres": "mobile",
             "points": [{"label": "initial", "at": "start"},
-                       {"label": "end of first MD stage", "stage_end": 1, "t_ps": 120.0},
-                       {"label": "middle (~1000 ps)", "stage_end_near": 1000.0, "t_ps": 1000.0},
+                       {"label": "end of the initial MD stage", "stage_end": 1, "t_ps": 120.0},
+                       {"label": "middle", "clock_middle": True, "t_ps": 1000.0},
                        {"label": "final", "at": "end"}],
             "workers": None}
-VERSION = "rdfsnap-1"
+VERSION = "rdfsnap-2"
 
 
 def _windows(r, oc):
@@ -58,6 +62,13 @@ def _windows(r, oc):
             if te is None:
                 continue
             t0, t1 = te - w, te
+        elif p.get("clock_middle") and multi:
+            from .clock import ck1
+            ends = {s: max(f["t_end"] for f in files if f["stage"] == s) for s in stages}
+            c1, cN = ck1(r["name"], ends[stages[0]]), ck1(r["name"], ends[stages[-1]])
+            mid = np.sqrt(max(c1, 1e-3) * max(cN, 1e-3))
+            s = min(ends, key=lambda k: abs(np.log10(max(ck1(r["name"], ends[k]), 1e-3)) - np.log10(mid)))
+            t0, t1 = ends[s] - w, ends[s]
         elif "stage_end_near" in p and multi:
             ends = {s: max(f["t_end"] for f in files if f["stage"] == s) for s in stages}
             s = min(ends, key=lambda k: abs(ends[k] - float(p["stage_end_near"])))
@@ -224,10 +235,12 @@ def run_rdf(results, cfg, out):
     src = os.path.join(out, "source_data")
     os.makedirs(src, exist_ok=True)
     summ = []
+    from .clock import ck1
     for grp, name, lab, key, t0, t1, nf, N, r_, g, cn in per:
         rp, gp, _ = _first_min(r_, g)
         k = int(np.searchsorted(r_, rcut[key])) if np.isfinite(rcut[key]) else -1
-        summ.append([grp, name, lab, key, round(t0, 2), round(t1, 2), nf, round(N / max(nf, 1), 1),
+        summ.append([grp, name, lab, key, round(t0, 2), round(t1, 2), round(ck1(name, 0.5 * (t0 + t1)), 2),
+                     nf, round(N / max(nf, 1), 1),
                      rp, round(gp, 3) if np.isfinite(gp) else "", rcut[key],
                      round(float(cn[k]), 3) if k >= 0 else ""])
         for x, y, c in zip(r_, g, cn):
@@ -239,7 +252,8 @@ def run_rdf(results, cfg, out):
         w.writerows(prof)
     with open(os.path.join(src, "rdf_snapshot_summary.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["group", "case", "moment", "pair", "window_start_ps", "window_end_ps", "n_frames",
+        w.writerow(["group", "case", "moment", "pair", "window_start_md_ps", "window_end_md_ps",
+                    "window_mid_clock_ps", "n_frames",
                     "centres_per_frame", "r_first_peak_A", "g_first_peak", "r_cut_pooled_first_min_A",
                     "CN_within_r_cut"])
         w.writerows(summ)

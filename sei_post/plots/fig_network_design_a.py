@@ -11,7 +11,7 @@ import shutil
 
 from . import fig_network as fn
 
-DEFAULTS = {"gap_y_scale": 2.0, "gap_y_min_mm": 6.0, "node_min_h_mm": 20.0, "max_height_mm": 215.0,
+DEFAULTS = {"gap_y_scale": 1.5, "gap_y_min_mm": 4.5, "node_min_h_mm": 0.0, "max_height_mm": 215.0,
             "port_gap_in": 0.18, "port_frac": 0.90}       # v6.26: JACS page (215 mm + caption)
 
 

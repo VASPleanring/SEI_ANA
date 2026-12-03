@@ -555,11 +555,29 @@ def save_figure(fig, out_dir: str, stem: str, notes=(), show: bool = False) -> N
     if not LEGEND_CASE_COUNTS and stem.startswith(("Fig", "SI_")):
         _strip_counts(fig)
     base = os.path.join(out_dir, stem)
+    # v6.27: the saved size is the size that counts for JACS. Tight cropping (savefig.bbox) is used unless it would
+    # make the figure wider than 7 in / taller than the page (text sticking out): then the canvas itself is saved.
+    from matplotlib.transforms import Bbox
+    fig.canvas.draw()
+    tb = fig.get_tightbbox(fig.canvas.get_renderer()).padded(float(plt.rcParams.get("savefig.pad_inches", 0.03)))
+    wi, hi = fig.get_size_inches()
+    bb = "tight"
+    if tb.width * 25.4 > JACS["double_mm"] + 0.2 or tb.height * 25.4 > JACS["max_h_mm"]:
+        bb, ws, hs = Bbox.from_bounds(0, 0, wi, hi), wi * 25.4, hi * 25.4
+    else:
+        ws, hs = tb.width * 25.4, tb.height * 25.4
+    if JACS["single_mm"] + 0.5 < ws < JACS["double_min_mm"]:   # between the two JACS widths -> white margins
+        dx = (JACS["double_min_mm"] - ws) / 25.4
+        b0 = tb if bb == "tight" else bb
+        bb = Bbox.from_bounds(b0.x0 - dx / 2, b0.y0, b0.width + dx, b0.height)
+        ws = JACS["double_min_mm"]
+    CHECK_ROWS[-1].update(width_mm=round(ws, 1), height_mm=round(hs, 1), **{"class": _size_class(ws, hs)})
+    _write_check(out_dir)
     for ext in FORMATS:
         if ext in ("tif", "tiff"):                       # ACS: TIFF, >= 600 dpi for colour figures with text
-            fig.savefig(f"{base}.{ext}", dpi=600, pil_kwargs={"compression": "tiff_lzw"})
+            fig.savefig(f"{base}.{ext}", dpi=600, pil_kwargs={"compression": "tiff_lzw"}, bbox_inches=bb)
         else:
-            fig.savefig(f"{base}.{ext}", dpi=600 if ext == "png" else None)
+            fig.savefig(f"{base}.{ext}", dpi=600 if ext == "png" else None, bbox_inches=bb)
     with open(base + "_notes.txt", "w", encoding="utf-8") as fh:
         fh.write("\n".join(notes) + "\n")
     print(f"[saved] {base}.{{{','.join(FORMATS)}}}")

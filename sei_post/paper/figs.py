@@ -499,7 +499,21 @@ def panel_4e(ax, S, ctx):
 def panel_5a(ax, S, ctx):
     """Scheme: EC, the two ring-opening reactions written on the arrows, products as 2D structures."""
     from .schemes import scheme_ec
-    scheme_ec(ax, FS["ann"] + 0.3)
+    scheme_ec(ax, FS["ann"] + 0.3, fig5_ids(ctx))
+
+
+def fig5_ids(ctx):
+    """Species IDs of the Fig 5a scheme: paper.fig5_ids, checked against species_registry.csv (formula)."""
+    ids = dict(ctx["pc"].get("fig5_ids") or {})
+    reg = ctx.get("registry_csv")
+    if reg and os.path.isfile(reg):
+        import pandas as pd
+        R = pd.read_csv(reg)
+        f_of = dict(zip(R["id"], R["formula"]))
+        want = {"EC": "C3H4O3", "acyl_open": "C3H4O3", "alkyl_open": "C3H4O3", "CO": "CO", "glycolate": "C2H4O2",
+                "C2H4": "C2H4", "CO3": "CO3"}
+        ids = {k: v for k, v in ids.items() if f_of.get(v) == want.get(k, f_of.get(v))}
+    return ids
 
 
 def panel_5b(ax, S, ctx):
@@ -662,7 +676,9 @@ NOTES = {
     "PaperFig4e": "Li-X coordination numbers of mobile non-metallic Li per zone and electrolyte (coloured bar on top = "
                   "electrolyte). Source: p4e_li_coordination.csv.",
     "PaperFig5a": "EC and the two ring-opening reactions (reaction type on the arrow; cleaved bond highlighted in the "
-                  "path colour) with their products as 2D structures. Charges of the products are formal (textbook).",
+                  "path colour) with their first products - the ring-opened EC radical anions counted in b-e (IDs of "
+                  "this run, paper.fig5_ids checked against species_registry.csv) - and, after the small arrow, the "
+                  "products they go on to form (CO + glycolate; C2H4 + CO3^2-).",
     "PaperFig5b": "EC ring openings vs the height of the first broken ring bond above the Li surface at the moment of "
                   "the opening, pooled over all trajectories (acyl up, alkyl down, bins of depth_bin_A); background: "
                   "median composition zones of all trajectories; triangles: medians (Cliff's delta and Mann-Whitney p "
@@ -801,5 +817,5 @@ def _draw_all(src, out, ctx):
             plt.close("all")
     with open(os.path.join(out, "paper_figure_context.json"), "w") as fh:
         json.dump({k: v for k, v in ctx.items() if k in ("groups", "c3", "c3_reason", "representative",
-                                                         "representative_group")},
+                                                         "representative_group", "registry_csv")},
                   fh, indent=2, default=float)

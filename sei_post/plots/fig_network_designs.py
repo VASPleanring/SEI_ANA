@@ -315,7 +315,7 @@ def design_sankey(sel, reg, cfg, out, stem="Fig3_design_D_sankey"):
         tin[b] += v
     thr = {n: max(tin[n], tout[n], 1) for n in nodes}
     W = float(ncfg.get("width_mm", 177.8)) * MM
-    H = float(ncfg.get("max_height_mm", 260)) * MM * 0.85
+    H = float(ncfg.get("max_height_mm", 215)) * MM * 0.85
     gap, top, bot = 0.07, 0.25, 0.15
     cols = defaultdict(list)
     for n in nodes:

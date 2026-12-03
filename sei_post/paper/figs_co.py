@@ -18,10 +18,10 @@ from ..plots.style import MM, save_figure
 from . import figs as F
 from .schemes import CO_COL, CO_FINAL, scheme_co
 
-SHORT = {"stays CO": "stays CO", "CO gas (released)": "CO gas", "CO (in the SEI)": "CO in SEI",
-         "CxOy (C\u2013C coupled)": "C$_x$O$_y$", "C (carbide)": "carbide C", "O2- (Li2O)": "O$^{2-}$",
-         "CO2 / CO3 (re-oxidised)": "CO$_2$/CO$_3$", "organic (C\u2013H)": "organic", "anion-derived (F/S/N/P)":
-         "with F/S/N/P", "other": "other"}
+SHORT = {"stays CO": "stays CO", "CO gas (released)": "CO (gas)", "CO (in the SEI)": "CO (in SEI)",
+         "CxOy (C\u2013C coupled)": "C$_x$O$_y^{x-}$", "C (carbide)": "C$^{x-}$", "O2- (Li2O)": "O$^{2-}$",
+         "CO2 / CO3 (re-oxidised)": "CO$_2$ / CO$_3^{2-}$", "organic (C\u2013H)": "organic (C\u2013H)",
+         "anion-derived (F/S/N/P)": "with F/S/N/P", "other": "other"}
 
 
 def _ribbon(ax, x0, y0a, y0b, x1, y1a, y1b, col, alpha=0.35):

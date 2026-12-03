@@ -113,7 +113,7 @@ def figure_routes(results, reg, cfg, out, tag="all", stem=None):
         print(f"[routes] {tag}: no route from the initial species to any target")
         return []
     W = float(ncfg.get("width_mm", 177.8)) * MM
-    Hmax = float(ncfg.get("max_height_mm", 260)) * MM
+    Hmax = float(ncfg.get("max_height_mm", 215)) * MM
     rows = []                                          # (block, step index or -1 for the title)
     for bi, (k, path, rx) in enumerate(blocks):
         rows.append((bi, -1))
@@ -121,7 +121,7 @@ def figure_routes(results, reg, cfg, out, tag="all", stem=None):
     pages, cur, h = [], [], 0.30
     for row in rows:
         dh = 0.26 if row[1] < 0 else ROW_H
-        if cur and h + dh > Hmax and row[1] < 0:
+        if cur and h + dh > Hmax:                     # v6.27: page break also inside a route (JACS height)
             pages.append(cur)
             cur, h = [], 0.30
         cur.append(row)

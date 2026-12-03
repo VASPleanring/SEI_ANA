@@ -28,7 +28,7 @@ except Exception:                                        # pragma: no cover
     _fu = None
 
 # v6.26: page limits of JACS (double column 177.8 mm, <= 232.8 mm with the caption -> 215 mm for the figure)
-LAYOUT_V = {"enabled": True, "gap_y_scale": 1.6, "gap_y_min_mm": 5.0, "node_min_h_mm": 18.0, "max_height_mm": 215.0,
+LAYOUT_V = {"enabled": True, "gap_y_scale": 1.2, "gap_y_min_mm": 3.5, "node_min_h_mm": 0.0, "max_height_mm": 215.0,
             "port_gap_in": 0.16, "port_frac": 0.85, "organic_structures": True}
 STRUCT_CLASSES = ("precursor", "organic", "intermediate")
 _ORIG_DD = getattr(_dp, "display_depiction", None)
@@ -70,7 +70,7 @@ def figure_network(tag, title, results, reg, cfg, out, *args, **kwargs):
                    node_min_h_mm=max(float(net.get("node_min_h_mm", 0) or 0), float(lv["node_min_h_mm"])),
                    max_height_mm=min(float(net.get("max_height_mm", lv["max_height_mm"]) or lv["max_height_mm"]),
                                      float(lv["max_height_mm"])),
-                   compact_y=False, text_only_all=False)
+                   compact_y=True, text_only_all=False)      # v6.27: close empty bands (JACS height)
         net.setdefault("port_gap_in", lv["port_gap_in"])
         net.setdefault("port_frac", lv["port_frac"])
         if lv["organic_structures"]:

@@ -32,24 +32,7 @@ def fig06abc(src, out, groups, cfg=None):
         no_data(c, "no layer data")
     else:
         fe._thickness_panel(a, lay, groups, out)       # v6.26: the z_SEI curves of PaperFig3b when available
-        pos_base = np.arange(4)
-        for i, g in enumerate(groups):
-            per_case = []
-            for _c, f in final_window(lay[lay["group"] == g], window_ps=fp).groupby("case"):
-                row = []
-                for L in LAYERS:
-                    ii, oo = f[f"{L}_inorg"].mean(), f[f"{L}_org"].mean()
-                    row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-                ii = sum(f[f"{L}_inorg"].mean() for L in LAYERS)
-                oo = sum(f[f"{L}_org"].mean() for L in LAYERS)
-                row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-                per_case.append(row)
-            data = [np.asarray([r[k] for r in per_case], float) for k in range(4)]
-            box_points(c, data, pos_base + fe._off(i, n), fe._gcol(g, i), width=0.16)
-        c.set_xticks(pos_base)
-        c.set_xticklabels(["Inner", "Middle", "Outer", "Whole SEI"])
-        c.set_ylabel(f"Inorganic atom share, last {fp:.0f} ps (%)")
-        c.set_ylim(-3, 103)
+        fe._inorganic_share_panel(c, lay, groups, out)  # v6.27: composition zones of the paper
     if pfin.empty:
         no_data(b, "no final profiles")
     else:

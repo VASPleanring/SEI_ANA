@@ -38,6 +38,16 @@ def _fig(out, cfg):
     groups = ordered_groups(sorted(set(P["group"])), cfg.get("group_order") or [])
     pairs = [p for p in (oc.get("pairs") or list(dict.fromkeys(P["pair"]))) if p in set(P["pair"])]
     rcut = S.groupby("pair")["r_cut_pooled_first_min_A"].first().to_dict()
+    tcol = "window_mid_clock_ps" if "window_mid_clock_ps" in S else None
+
+    def mlabel(m):                                   # v6.27: moment with its median MD + kMC time over the cases
+        if tcol is None:
+            return m
+        v = S[S["moment"] == m][tcol].median()
+        if not np.isfinite(v):
+            return m
+        tt = (f"{v / 1e6:.3g} \u00b5s" if v >= 1e6 else f"{v / 1e3:.3g} ns" if v >= 1e3 else f"{v:.3g} ps")
+        return f"{m} (median {tt})"
     set_style(cfg.get("dpi", 600))
     nr, nc = len(pairs), len(groups)
     fig, ax = plt.subplots(nr, nc, figsize=(177.8 * MM, (22 + 30 * nr) * MM), squeeze=False, sharex=True)
@@ -54,7 +64,7 @@ def _fig(out, cfg):
                 piv = dm.pivot_table(index="r_A", columns="case", values="g")
                 mu, sd = piv.mean(1), piv.std(1).fillna(0)
                 A.plot(mu.index, mu.values, color=MOMENT_COLS[mi % 4], lw=0.9 if mi else 0.8,
-                       ls="--" if mi == 0 else "-", label=m)
+                       ls="--" if mi == 0 else "-", label=mlabel(m))
                 A.fill_between(mu.index, (mu - sd).clip(lower=0).values, (mu + sd).values,
                                color=MOMENT_COLS[mi % 4], alpha=0.15, lw=0)
                 ymax = max(ymax, float(np.nanmax(mu.values)) if len(mu) else 0)
@@ -73,6 +83,9 @@ def _fig(out, cfg):
     fig.tight_layout()
     save_figure(fig, out, "SI_RDF_snapshots_g", [
         "g(r) at four moments of every trajectory, each averaged over a window of frames (rdf_snapshots.window_ps); "
+        "legend: median MD + kMC time (MD time + kMC waiting times) of the window over the cases (per case: "
+        "rdf_snapshot_summary.csv, window_mid_clock_ps); middle = stage end nearest the log-middle of the MD + kMC "
+        "time between the end of the initial MD stage and the end; "
         "mean +- SD over the cases of an electrolyte. Centres: mobile Li; slab normalisation (x, y periodic, z open; "
         "only the part of each shell inside the z-range of the neighbour species counts). Dotted: first-shell cutoff "
         "(first minimum of the pooled mean g), the same for all panels of a row. Source data: "

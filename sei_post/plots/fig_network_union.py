@@ -63,10 +63,10 @@ DEFAULTS = {
     "all": {"style": "tree",                    # v6.16: tree = formation tree (fig_network_tree); layered = v6.15
             "top_n": 999, "min_net_events": 1, "keep_in": 2, "keep_out": 2, "keep_strong_frac": 0.5,
             "extra_hide_ids": ["I2", "I3"],          # v6.15: F- and O2- left out of the all-species figure
-            "width_mm": 360, "max_height_mm": 250, "structure_scale": 0.9, "gap_y_mm": 5.5,
+            "width_mm": 177.8, "max_height_mm": 215, "structure_scale": 0.9, "gap_y_mm": 5.5,
             "layout_restarts": 24, "col_gap_first_mm": 14, "col_gap_mm": 10, "col_gap_last_mm": 8},
     "key": {"match_fig3": True, "top_products": 10, "include_force_ids": True, "extra_ids": [], "min_net_events": 2,
-            "keep_in": 1, "keep_out": 0, "width_mm": 177.8, "max_height_mm": 260, "structure_scale": 1.05,
+            "keep_in": 1, "keep_out": 0, "width_mm": 177.8, "max_height_mm": 215, "structure_scale": 1.05,
             "min_structure_scale": 0.7, "fit_page": True, "gap_y_mm": 5.5, "layout_restarts": 64,
             "col_gap_first_mm": 14, "col_gap_mm": 10, "col_gap_last_mm": 8},
 }
@@ -346,6 +346,23 @@ def draw_union(tag, title, which, results, reg, cfg, out, ucfg):
     _render(G, stem, title, which, results, reg, cfg, ncfg, ucfg, dep, covr, prec, ts, t_edge, t_form, fin,
             ncases_fin, set(targets), sscale, out)
     _tables(tag, which, G, reg, t_edge, t_form, fin, ncases_fin, ecases, gross, prec, set(targets), out)
+    if which == "key":
+        if (ucfg.get("key") or {}).get("clear_figure", True):      # v6.27: the same figure without time / copies /
+            uc_ = {**ucfg, "node_time": False, "clear": True}       # product frames / stage and legend texts
+            _render(G, stem + "_clear", title.split(" with reaction time")[0], which, results, reg, cfg, ncfg, uc_,
+                    dep, covr, prec, ts, t_edge, t_form, {}, ncases_fin, set(), sscale, out)
+        if (ucfg.get("key") or {}).get("designed_figure", True):   # v6.27: Fig3_network_designed
+            try:
+                from .fig3_designed import draw_designed, spec_from_union
+                low = G["info"].get("forced_low_edges", set())
+                res = draw_designed(spec_from_union(G, reg, dep, t_edge, set(targets), covr, low), out,
+                                    "Fig3_network_designed" if tag == "all" else f"Fig3_network_designed_{tag}",
+                                    f"Reaction network of the SEI \u2013 key species, union of {len(results)} cases")
+                print(f"[union] Fig3_network_designed: {res['n_nodes']} species, {res['n_edges']} steps, "
+                      f"{res['W_mm']:.0f} x {res['H_mm']:.0f} mm")
+            except Exception:
+                import traceback
+                print(f"[FAIL] Fig3_network_designed\n{traceback.format_exc()}")
     if which == "all":
         _excluded(tag, G, reg, results, gross_all, hide, ncfg, prec, out)
     n_mined = len({x for e in gross for x in e})
@@ -567,8 +584,10 @@ def _colorbar(ax, fig, W, H, ts, cfg, ucfg, which):
            else "MD + kMC time (log scale): arrow = first occurrence of the step")
     if ucfg.get("node_time", True):
         lab += "; tag = median time at which the species is formed"
-    ax.text(x0, y0 - 0.115, lab, ha="left", va="top", fontsize=5.3, color="#333333")
-    st = cfg.get("_stage_edges")
+    clear = bool(ucfg.get("clear"))
+    ax.text(x0, y0 - 0.115, "MD + kMC time (ps)" if clear else lab, ha="left", va="top", fontsize=5.3,
+            color="#333333")
+    st = None if clear else cfg.get("_stage_edges")
     if st is not None and len(st) > 2:
         lg = lambda t: (math.log10(max(min(t, ts.hi), ts.lo)) - math.log10(ts.lo)) / (math.log10(ts.hi) - math.log10(ts.lo))
         for t in st[1:-1]:
@@ -592,7 +611,7 @@ def _colorbar(ax, fig, W, H, ts, cfg, ucfg, which):
         ax.plot([xs, xs + 0.28], [y0 + hb / 2] * 2, color="#8A8A8A", lw=lw, solid_capstyle="butt")
         ax.text(xs + 0.31, y0 + hb / 2, v, ha="left", va="center", fontsize=5.0, color="#555555")
         xs += 0.62
-    if which == "key":
+    if which == "key" and not clear:
         ax.text(xs + 0.05, y0 + hb / 2, "\u00d7n = copies in the last frame (all cases)", ha="left", va="center",
                 fontsize=5.0, color="#555555")
 

@@ -42,6 +42,24 @@ MOL = {
     "SO2F": _M([("S", 0, 0), ("O", 0, 1.0), ("F", -1.0, 0), ("C", 1.0, 0)], [(0, 1, 2), (0, 2, 1), (0, 3, 1)],
                "C bound to S/N/P/F"),
     "F-": _M([("F$^{-}$", 0, 0)], [], "\u2192 LiF"),
+    # v6.27: first (primary) products of the two ring openings - ring-opened EC radical anions
+    "EC_acyl": _M([("$^{-}$O", -2.0, 0.3), ("", -1.15, -0.2), ("", -0.3, 0.3), ("O", 0.55, -0.2),
+                   ("C$^{\u2022}$", 1.4, 0.3), ("O", 1.4, 1.25)],
+                  [(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 4, 1), (4, 5, 2)], "\u207bOCH$_2$CH$_2$OC$^{\u2022}$=O"),
+    "EC_alkyl": _M([("$^{\u2022}$CH$_2$", -2.0, 0.3), ("", -1.15, -0.2), ("O", -0.3, 0.3), ("", 0.55, -0.2),
+                    ("O", 0.55, -1.15), ("O$^{-}$", 1.4, 0.3)],
+                   [(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 4, 2), (3, 5, 1)], "$^{\u2022}$CH$_2$CH$_2$OCO$_2^{-}$"),
+    "glyc_f": _M([("(CH$_2$O)$_2^{2-}$", 0, 0)], [], ""),
+    "CO3_f": _M([("CO$_3^{2-}$", 0, 0)], [], ""),
+    "->": _M([("\u27f6", 0, 0)], [], ""),
+    # v6.27: formulas with the charges used in the paper (C is C^x- in the simulation)
+    "CO_gf": _M([("CO", 0, 0)], [], "released (gas)"),
+    "Cx_f": _M([("C$^{x-}$", 0, 0)], [], "carbide (Li$_2$C$_2$)"),
+    "O2_f": _M([("O$^{2-}$", 0, 0)], [], "\u2192 Li$_2$O"),
+    "CxOy_f": _M([("C$_x$O$_y^{x-}$", 0, 0)], [], "C$_2$O$_2^{x-}$, C$_2$O$^{x-}$, C$_3$O ..."),
+    "CO2_f": _M([("CO$_2$", 0, 0)], [], ""),
+    "CO3_fn": _M([("CO$_3^{2-}$", 0, 0)], [], ""),
+    "org_f": _M([("R\u2013C(=O)\u2013R\u2032", 0, 0)], [], "C=O in organics"),
     "O2-": _M([("O$^{2-}$", 0, 0)], [], "\u2192 Li$_2$O"),
     "C": _M([("C", 0, 0)], [], "\u2192 carbide C / Li$_2$C$_2$"),
     "CO_f": _M([("CO", 0, 0)], [], ""),
@@ -130,7 +148,7 @@ def _rows_layout(ax, rows, fs, bond_in):
     for h in rh:
         ys.append(y - h / 2)
         y -= h + gap
-    x0 = (W - need) / 2
+    x0 = max(0.02, (W - need) / 2)
     blocks, cur = [], None
     for k, r in enumerate(rows):
         if r[0]:
@@ -161,23 +179,39 @@ def _rows_layout(ax, rows, fs, bond_in):
                 pw_, ph_ = mol_wh(MOL[p], s, fs)
                 draw_mol(ax, MOL[p], x + pw_ / 2, y + 0.5 * (1.3 * (fs - 1) / 72), s, fs)
                 x += pw_
-                if j < len(prods) - 1:
+                if j < len(prods) - 1 and "->" not in (p, prods[j + 1]):
                     ax.text(x + 0.08, y + 0.5 * (1.3 * (fs - 1) / 72), "+", ha="center", va="center", fontsize=fs + 1)
                     x += 0.16
 
 
-def scheme_ec(ax, fs=6.2):
+def _with_id(key, sid, alias=None):
+    """Copy of MOL[key] whose name carries the species ID of this run (registered as MOL[alias])."""
+    m = dict(MOL[key])
+    if sid:
+        m["name"] = (m.get("name") + "\n" if m.get("name") else "") + str(sid)
+    MOL[alias or key + "#id"] = m
+    return alias or key + "#id"
+
+
+def scheme_ec(ax, fs=6.2, ids=None):
+    """EC -> the two first ring-opening products (what Fig 5 b-e count), each followed (dashed) by the products it
+    goes on to form; ids: {EC, acyl_open, alkyl_open, CO, glycolate, C2H4, CO3} -> species IDs of this run."""
+    ids = ids or {}
     hl = {"acyl": COL[PATH_ACYL], "alkyl": COL[PATH_ALKYL]}
-    _rows_layout(ax, [("EC", "acyl C\u2013O cleavage\n(carbonyl-first)", COL[PATH_ACYL], ["CO_f", "glycolate"], hl),
-                      (None, "alkyl O\u2013C cleavage\n(textbook)", COL[PATH_ALKYL], ["C2H4_f", "CO3"], hl)], fs, 0.34)
+    ec = _with_id("EC", ids.get("EC"))
+    ac, al = _with_id("EC_acyl", ids.get("acyl_open")), _with_id("EC_alkyl", ids.get("alkyl_open"))
+    co, gl = _with_id("CO_f", ids.get("CO")), _with_id("glyc_f", ids.get("glycolate"))
+    c2, c3 = _with_id("C2H4_f", ids.get("C2H4")), _with_id("CO3_f", ids.get("CO3"))
+    _rows_layout(ax, [(ec, "acyl C\u2013O cleavage\n(carbonyl-first)", COL[PATH_ACYL], [ac, "->", co, gl], hl),
+                      (None, "alkyl O\u2013C cleavage\n(textbook)", COL[PATH_ALKYL], [al, "->", c2, c3], hl)],
+                 fs, 0.30)
 
 
 def scheme_co(ax, fs=6.0):
-    """Fates of CO formed from the EC carbonyl (SI CO-evolution figure)."""
-    hl = {}
-    rows = [("CO", "stays CO, leaves the SEI", CO_COL["CO gas (released)"], ["COg"], hl),
-            (None, "deoxygenation (near metallic Li)", CO_COL["C (carbide)"], ["C", "O2-"], hl),
-            (None, "C\u2013C coupling", CO_COL["CxOy (C\u2013C coupled)"], ["C2O2"], hl),
-            (None, "re-oxidation", CO_COL["CO2 / CO3 (re-oxidised)"], ["CO2", "CO3"], hl),
-            (None, "insertion into organics", CO_COL["organic (C\u2013H)"], ["ketone"], hl)]
+    """Fates of CO formed from the EC carbonyl (SI CO-evolution figure); formulas with their charges."""
+    rows = [("CO_f", "stays CO, leaves the SEI", CO_COL["CO gas (released)"], ["CO_gf"], {}),
+            (None, "deoxygenation (near metallic Li)", CO_COL["C (carbide)"], ["Cx_f", "O2_f"], {}),
+            (None, "C\u2013C coupling", CO_COL["CxOy (C\u2013C coupled)"], ["CxOy_f"], {}),
+            (None, "re-oxidation", CO_COL["CO2 / CO3 (re-oxidised)"], ["CO2_f", "CO3_fn"], {}),
+            (None, "insertion into organics", CO_COL["organic (C\u2013H)"], ["org_f"], {})]
     _rows_layout(ax, rows, fs, 0.32)

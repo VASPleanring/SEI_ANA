@@ -179,29 +179,47 @@ def _thickness_panel(a, lay, groups, out=None):
     return src_note
 
 
-def _inorganic_share_panel(c, lay, groups):
+def _paper(out, name):
+    import os
+    import pandas as pd
+    p = os.path.join(out or "", "source_data", "paper", name)
+    return pd.read_csv(p) if out and os.path.isfile(p) and os.path.getsize(p) > 0 else pd.DataFrame()
+
+
+def _inorganic_share_panel(c, lay, groups, out=None):
+    """v6.27: inorganic atom share per SEI zone. With the paper tables (p4c_inorganic_share.csv): the composition
+    zones of PaperFig4 (inner / middle / outer from the product composition, whole SEI = below z_SEI) - the zones of
+    the paper. Without them: thirds of z_top of the main analysis (flagged in the notes)."""
     n = len(groups)
     pos_base = np.arange(4)
+    pz = _paper(out, "p4c_inorganic_share.csv")
+    pz = pz[pz["zone_definition"] == "composition"] if len(pz) else pz
     for i, g in enumerate(groups):
-        per_case = []
-        for _c, f in final_window(lay[lay["group"] == g], window_ps=_FINAL_PS["v"]).groupby("case"):
-            row = []
-            for L in LAYERS:
-                ii, oo = f[f"{L}_inorg"].mean(), f[f"{L}_org"].mean()
+        if len(pz):
+            d = pz[pz["group"] == g]
+            data = [100 * d[d["zone"] == zn]["inorganic_share"].to_numpy(float)
+                    for zn in ("inner", "middle", "outer", "whole SEI")]
+        else:
+            per_case = []
+            for _c, f in final_window(lay[lay["group"] == g], window_ps=_FINAL_PS["v"]).groupby("case"):
+                row = []
+                for L in LAYERS:
+                    ii, oo = f[f"{L}_inorg"].mean(), f[f"{L}_org"].mean()
+                    row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
+                ii = sum(f[f"{L}_inorg"].mean() for L in LAYERS)
+                oo = sum(f[f"{L}_org"].mean() for L in LAYERS)
                 row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-            ii = sum(f[f"{L}_inorg"].mean() for L in LAYERS)
-            oo = sum(f[f"{L}_org"].mean() for L in LAYERS)
-            row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-            per_case.append(row)
-        data = [np.asarray([r[k] for r in per_case], float) for k in range(4)]
+                per_case.append(row)
+            data = [np.asarray([r[k] for r in per_case], float) for k in range(4)]
         box_points(c, data, pos_base + _off(i, n), _gcol(g, i), width=0.16, label=glab(g))
     c.set_xticks(pos_base)
     c.set_xticklabels(["Inner", "Middle", "Outer", "Whole SEI"])
     c.set_ylabel(f"Inorganic atom share, last {_FINAL_PS['v']:.0f} ps (%)")
     c.set_ylim(-3, 103)
+    return "paper" if len(pz) else "thirds"
 
 
-def _position_panel(ax, ff, g, top_n=14):
+def _position_panel(ax, ff, g, top_n=14, zones=None):
     sub = ff[ff["group"] == g]
     if sub.empty:
         no_data(ax, "no cases")
@@ -212,7 +230,11 @@ def _position_panel(ax, ff, g, top_n=14):
     med = sei[sei["species_id"].isin(top)].groupby("species_id")["z_A"].median().sort_values()
     order = list(med.index)
     zt = float(sub["z_top_A"].median())
-    if np.isfinite(zt):
+    if zones is not None and all(np.isfinite(zones)):   # v6.27: composition zones of the paper (PaperFig4)
+        for k, L in enumerate(("inner", "middle", "outer")):
+            ax.axvspan(zones[k], zones[k + 1], color=LAYER_COL[L], alpha=0.12, lw=0)
+        zt = zones[3]
+    elif np.isfinite(zt):
         for k, L in enumerate(("inner", "middle", "outer")):
             ax.axvspan(k * zt / 3, (k + 1) * zt / 3, color=LAYER_COL[L], alpha=0.1, lw=0)
     for y, sid in enumerate(order):
@@ -243,13 +265,14 @@ def fig06(src, out, groups):
     gs = fig.add_gridspec(3, 2, height_ratios=[1.0, 1.25, 1.25], width_ratios=[1.0, 1.0], hspace=0.38,
                           wspace=0.75, top=0.955, bottom=0.05, left=0.115, right=0.985)
     a, b = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
-    how = "z_top"
+    how, how_b = "z_top", "thirds"
+    zg = _paper(out, "p4_zones_groups.csv")
     if lay.empty:
         no_data(a, "no layer data")
         no_data(b, "no layer data")
     else:
         how = _thickness_panel(a, lay, groups, out)
-        _inorganic_share_panel(b, lay, groups)
+        how_b = _inorganic_share_panel(b, lay, groups, out)
     pos = [fig.add_subplot(gs[1 + k // 2, k % 2]) for k in range(4)]
     for k, ax in enumerate(pos):
         if k >= len(G4):
@@ -257,7 +280,9 @@ def fig06(src, out, groups):
         elif ff.empty:
             no_data(ax, "no final frames")
         else:
-            _position_panel(ax, ff, G4[k])
+            r_ = zg[zg["group"] == G4[k]] if len(zg) else zg
+            zones = ([0.0] + [float(r_[c_].iloc[0]) for c_ in ("z1_A", "z2_A", "z_sei_A")]) if len(r_) else None
+            _position_panel(ax, ff, G4[k], zones=zones)
     for p, l in zip([a, b] + pos[:len(G4)], "abcdef"):
         panel_label(p, l)
     from matplotlib.lines import Line2D                  # one legend for every electrolyte (a may show fewer)
@@ -272,10 +297,12 @@ def fig06(src, out, groups):
               "PaperFig3b); every case from (0, 0), held across kMC waiting times, >= half of the cases.")
     save_figure(fig, out, "Fig06_ensemble_sei_growth",
                 [note_a,
-                 "b: final window; inorganic share = mean inorganic atoms / mean SEI-product atoms per layer; boxes = "
-                 "cases.",
+                 ("b: inorganic atom share per composition zone of the paper (PaperFig4; p4c_inorganic_share.csv, "
+                  "final window); whole SEI = below z_SEI; boxes = cases." if how_b == "paper" else
+                  "b: inorganic atom share per third of z_top (paper step not run); boxes = cases."),
                  "c-f: final frame of every case of the electrolyte, pooled; boxes: median and quartiles of the heights "
-                 "of each fragment (14 most abundant non-precursor species); shaded: SEI thirds of the median z_top. "
+                 "of each fragment (14 most abundant non-precursor species); shaded: composition zones of the paper "
+                 "(median z1, z2, z_SEI of the electrolyte, p4_zones_groups.csv; thirds of z_top without them). "
                  "Labels: new ID, formula and the charge of species_ids_lock.csv (YAML charge_overrides win)."])
 
 
