@@ -78,6 +78,7 @@ def main():
     checks.append(("clock: kMC tau 3.2 ns added (FSI_1 ends at MD end + 3200 ps)",
                    len(fs1) and abs(fs1["t_clock_end_ps"].iloc[0] - fs1["t_md_end_ps"].iloc[0] - 3200.0) < 1.0))
     checks.append(("clock: curves start at t = 0", th["u_clock"].min() == 0.0))
+    checks.append(("Fig 5e: opening times on the clock", "t_open_clock_ps" in pd.read_csv(os.path.join(src, "p5a_ec_molecules.csv"))))
     sn = pd.read_csv(os.path.join(src, "p3a_snapshots.csv"))
     checks.append(("snapshots carry the clock time", "t_clock_ps" in sn and sn["t_clock_ps"].notna().all()))
     for t in ("p0_case_roles.csv", "p3_clock_series.csv", "p3_clock_cases.csv", "p3_clock_case_curves.csv",

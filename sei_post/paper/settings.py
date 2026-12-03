@@ -69,7 +69,9 @@ PAPER_DEFAULTS = {
     "snapshot_slab_A": 10.0,
     "snapshot_window_ps": 20.0,
     "snapshot_group": "LiFSI",     # Fig 3a: representative trajectory of this electrolyte (v6.25: LiFSI)
-    "snapshot_growth": [0.5, 0.9], # Fig 3a: frames where z_sei first reaches these fractions of its final value
+    "snapshot_growth": [0.5, 0.9], # Fig 3a: frames where the smoothed z_sei first reaches these fractions of its
+                                   # final value and stays there for snapshot_hold_ps
+    "snapshot_hold_ps": 50.0,
     "logs": True,
     "diagnostics": True,
 }

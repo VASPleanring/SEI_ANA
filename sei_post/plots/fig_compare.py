@@ -85,7 +85,7 @@ def figure_compare(results, reg, cfg, out):
     for r in results:
         by.setdefault(r["group"], []).append(r)
     set_style(cfg.get("dpi", 600))
-    fig, ax = plt.subplots(len(pairs), 4, figsize=(183 * MM, (14 + 46 * len(pairs)) * MM), squeeze=False)
+    fig, ax = plt.subplots(len(pairs), 4, figsize=(177.8 * MM, (14 + 46 * len(pairs)) * MM), squeeze=False)
     rows = []
     for i, (gk, gm) in enumerate(pairs):
         tmax = max(float(np.max(ck(r["name"], r["frames"]["t"]))) for g in (gk, gm) for r in by[g])

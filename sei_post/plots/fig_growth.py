@@ -21,9 +21,9 @@ def fig06abc(src, out, groups, cfg=None):
     lay, pfin = src("layers_timeseries.csv"), src("profiles_final.csv")
     ph = float(gc["panel_height_mm"]) * MM
     if str(gc["layout"]) == "column":
-        fig, axes = plt.subplots(3, 1, figsize=(89 * MM, 3 * ph + 0.3), layout="constrained")
+        fig, axes = plt.subplots(3, 1, figsize=(84.6 * MM, 3 * ph + 0.3), layout="constrained")
     else:
-        fig, axes = plt.subplots(1, 3, figsize=(183 * MM, ph + 0.25), layout="constrained")
+        fig, axes = plt.subplots(1, 3, figsize=(177.8 * MM, ph + 0.25), layout="constrained")
     a, b, c = axes
     n = len(groups)
     fp = fe._FINAL_PS["v"]
@@ -31,25 +31,7 @@ def fig06abc(src, out, groups, cfg=None):
         no_data(a, "no layer data")
         no_data(c, "no layer data")
     else:
-        tmax = float(lay["t_ps"].max())
-        grid = inv(np.linspace(0.0, fwd(tmax), 80))        # v6.25: equal steps on the clock axis
-        for i, g in enumerate(groups):
-            curves = [fe._thickness(f.sort_values("t_ps")) for _, f in lay[lay["group"] == g].groupby("case")]
-            res = fe._mean_band(curves, grid, sigma=fe.SIG_A * 2, time=True, min_frac=fe.MIN_CASE_FRAC)
-            if res is None:
-                continue
-            m, s, _cnt, _Y = res
-            m, s = m.copy(), s.copy()
-            m[0], s[0] = 0.0, 0.0
-            col = fe._gcol(g, i)
-            ok = np.isfinite(m)
-            a.plot(grid[ok], m[ok], color=col, lw=1.1, label=glab(g))
-            a.fill_between(grid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.18, lw=0)
-        a.set_xlabel("MD time (ps)")
-        a.set_ylabel("SEI thickness (\u00c5)")
-        a.set_ylim(bottom=0)
-        a.set_xlim(0, tmax)
-        a.margins(x=0)
+        fe._thickness_panel(a, lay, groups, out)       # v6.26: the z_SEI curves of PaperFig3b when available
         pos_base = np.arange(4)
         for i, g in enumerate(groups):
             per_case = []

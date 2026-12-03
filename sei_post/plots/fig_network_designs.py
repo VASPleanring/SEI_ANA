@@ -182,7 +182,7 @@ def design_lanes(sel, reg, cfg, out, stem="Fig3_design_B_lanes"):
         r = fam_of.get(reg.cls(n), 2)
         c = 0 if (n in sel["roots"]) else _stage(sel["t_form"].get(n), st_edges)
         cell[(r, c)].append(n)
-    W = float(ncfg.get("width_mm", 183)) * MM
+    W = float(ncfg.get("width_mm", 177.8)) * MM
     lab_w, top = 0.95, 0.42
     cw = (W - lab_w - 0.05) / ncol
     nw, nh = min(0.66, cw / 2 - 0.04), 0.62
@@ -244,7 +244,7 @@ def design_radial(sel, reg, cfg, out, stem="Fig3_design_C_radial"):
     rings = defaultdict(list)
     for n in nodes:
         rings[dep[n]].append(n)
-    W = float(ncfg.get("width_mm", 183)) * MM
+    W = float(ncfg.get("width_mm", 177.8)) * MM
     node_w, node_h = 0.62, 0.60
     radius = {}
     prev = None
@@ -256,12 +256,9 @@ def design_radial(sel, reg, cfg, out, stem="Fig3_design_C_radial"):
         radius[d] = r
         prev = r
     R = max(radius.values()) + 0.45
-    S = W
-    if 2 * R + 0.2 < S:                                   # spread the rings over the page
-        k = (S / 2 - 0.45) / max(R - 0.45, 1e-6)
-        radius = {d: r * k for d, r in radius.items()}
-    else:
-        S = 2 * R + 0.2
+    S = W                                                 # v6.26: the page width is fixed (JACS <= 177.8 mm)
+    k = (S / 2 - 0.45) / max(R - 0.45, 1e-6)              # spread (or compress) the rings over the page
+    radius = {d: r * k for d, r in radius.items()}
     set_style(cfg.get("dpi", 600))
     fig = plt.figure(figsize=(S, S))
     ax = fig.add_axes([0, 0, 1, 1])
@@ -317,7 +314,7 @@ def design_sankey(sel, reg, cfg, out, stem="Fig3_design_D_sankey"):
         tout[a] += v
         tin[b] += v
     thr = {n: max(tin[n], tout[n], 1) for n in nodes}
-    W = float(ncfg.get("width_mm", 183)) * MM
+    W = float(ncfg.get("width_mm", 177.8)) * MM
     H = float(ncfg.get("max_height_mm", 260)) * MM * 0.85
     gap, top, bot = 0.07, 0.25, 0.15
     cols = defaultdict(list)

@@ -40,7 +40,7 @@ def _fig(out, cfg):
     rcut = S.groupby("pair")["r_cut_pooled_first_min_A"].first().to_dict()
     set_style(cfg.get("dpi", 600))
     nr, nc = len(pairs), len(groups)
-    fig, ax = plt.subplots(nr, nc, figsize=(183 * MM, (22 + 30 * nr) * MM), squeeze=False, sharex=True)
+    fig, ax = plt.subplots(nr, nc, figsize=(177.8 * MM, (22 + 30 * nr) * MM), squeeze=False, sharex=True)
     for i, pr in enumerate(pairs):
         ymax = 0
         for j, g in enumerate(groups):
@@ -79,7 +79,7 @@ def _fig(out, cfg):
         "rdf_snapshot_profiles.csv."])
     plt.close(fig)
     # coordination numbers
-    fig, ax = plt.subplots(1, len(pairs), figsize=(183 * MM, 52 * MM), squeeze=False)
+    fig, ax = plt.subplots(1, len(pairs), figsize=(177.8 * MM, 52 * MM), squeeze=False)
     x = np.arange(len(moments))
     for i, pr in enumerate(pairs):
         A = ax[0, i]

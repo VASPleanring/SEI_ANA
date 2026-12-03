@@ -156,7 +156,7 @@ def figure_co_evolution(S, ctx, out):
     if S("pC_co_paths.csv").empty:
         print("[paper] SI CO evolution: no CO formed, figure not drawn")
         return
-    fig = plt.figure(figsize=(183 * MM, 140 * MM))
+    fig = plt.figure(figsize=(177.8 * MM, 140 * MM))
     gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.0], width_ratios=[1.0, 1.0], hspace=0.42, wspace=0.35,
                           top=0.95, bottom=0.10, left=0.07, right=0.88)
     ax = fig.add_subplot(gs[0, 0])

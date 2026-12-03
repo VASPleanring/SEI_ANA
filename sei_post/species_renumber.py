@@ -25,6 +25,8 @@ v6.25 (lock = species_ids_lock.csv next to the YAML, columns key, id, old_id, fo
     species gets the next free number of its prefix. Every YAML ID and how it was resolved:
     source_data/yaml_id_resolution.csv;
   * species of the lock that are not found in this run: species_missing_vs_lock.csv (output dir and source_data);
+  * v6.26: columns charge and display of the lock set the charge label and the depiction (structure / formula)
+    of every species (species_labels.py); YAML charge_overrides / text_only_ids win;
   * species_ids.compact: true renumbers the species found in this run 1..N in the order of the lock (new species
     after them); the previous lock is kept as species_ids_lock_before_compact.csv, the old -> new ID map is
     species_id_renumbering.csv, and absent species stay in the lock as status 'retired' (no ID, their old ID
@@ -153,6 +155,7 @@ def renumber_species(reg, cfg, out=None):
         for alias in (str(i), f"{pre}{i}", f"ID-{i}", f"ID-{i:03d}", f"S{i}"):
             if alias not in old.values():
                 o2n.setdefault(alias, new[k])
+    _labels_from_lock(reg, {**retired, **lock_all, **locked}, new, old)   # v6.26: charge / display columns
     if sc.get("freeze", True) and lock_path:
         _write_lock(lock_path, locked, new, old, reg, retired)
         if locked:
@@ -313,6 +316,25 @@ def _seed_from_map(path):
                 for r in csv.DictReader(fh) if r.get("species_key") and r.get("id")}
 
 
+def _labels_from_lock(reg, lock_rows, new, old):
+    """reg.lock_charge / reg.lock_display {key: value}: the lock's cells, empty cells filled with the defaults of
+    species_labels (written back into the lock)."""
+    from .species_labels import default_charge, default_display
+    reg.lock_charge, reg.lock_display = {}, {}
+    for k in new:
+        r = lock_rows.get(k) or {}
+        q = str(r.get("charge") or "").strip()
+        d = str(r.get("display") or "").strip().lower()
+        if not q:
+            q = default_charge(reg, k, old.get(k, ""))
+        if d not in ("structure", "formula"):
+            try:
+                d = default_display(reg.sp[k].get("formula") or reg.formula(k), reg.cls(k))
+            except Exception:
+                d = "structure"
+        reg.lock_charge[k], reg.lock_display[k] = q, d
+
+
 def _write_lock(path, locked, new, old, reg, retired=None):
     rows = {k: {**r, "status": r.get("status") or "active"} for k, r in locked.items()}
     for k, nid in new.items():
@@ -327,10 +349,17 @@ def _write_lock(path, locked, new, old, reg, retired=None):
     for k, r in (retired or {}).items():
         if k not in rows:
             rows[k] = {**r, "id": "", "status": "retired"}
+    for k, r in rows.items():                        # v6.26: charge / display (hand edits are kept)
+        if k in getattr(reg, "lock_charge", {}) and not str(r.get("charge") or "").strip():
+            r["charge"] = reg.lock_charge[k]
+        if k in getattr(reg, "lock_display", {}) and str(r.get("display") or "").strip().lower() not in (
+                "structure", "formula"):
+            r["display"] = reg.lock_display[k]
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=["key", "id", "old_id", "formula", "status"], extrasaction="ignore")
+        w = csv.DictWriter(fh, fieldnames=["key", "id", "old_id", "formula", "charge", "display", "status"],
+                           extrasaction="ignore")
         w.writeheader()
         for r in sorted(rows.values(), key=lambda r: (r.get("status") == "retired", _int_of(r["id"]) or 0, r["id"])):
             w.writerow(r)

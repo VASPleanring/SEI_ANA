@@ -80,7 +80,7 @@ def _figs(out, cfg):
     w0, w1 = (oc.get("ref_window_ps") or [5.0, 25.0])
     set_style(cfg.get("dpi", 600))
     grid = inv(np.linspace(0, fwd(float(F["t_ps"].max())), 80))   # v6.25: clock axis
-    fig, ax = plt.subplots(3, 2, figsize=(183 * MM, 165 * MM))
+    fig, ax = plt.subplots(3, 2, figsize=(177.8 * MM, 165 * MM))
     A = ax[0, 0]
     style_axes(A)
     if not _band(A, F, groups, "anode_crystal_retained", grid):
@@ -173,7 +173,7 @@ def _figs(out, cfg):
     plt.close(fig)
     if not V.empty:
         tests = list(dict.fromkeys(V["test"]))
-        fig, A = plt.subplots(1, 1, figsize=(183 * MM, 62 * MM))
+        fig, A = plt.subplots(1, 1, figsize=(177.8 * MM, 62 * MM))
         style_axes(A)
         g_mean = V.groupby(["group", "test"])["frac_crystalline"].mean()
         w = 0.8 / max(len(groups), 1)

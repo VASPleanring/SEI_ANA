@@ -86,7 +86,7 @@ def _figs(out, cfg):
     stems = []
 
     # ---- Fig14A anion shells
-    fig, ax = plt.subplots(2, 2, figsize=(183 * MM, 110 * MM))
+    fig, ax = plt.subplots(2, 2, figsize=(177.8 * MM, 110 * MM))
     fsh = sh[(sh["t_ps"] >= t_fin) & (sh["layer"] == "all")]
     for k, a in enumerate(("F", "O")):
         A = ax[0, k]
@@ -159,7 +159,7 @@ def _figs(out, cfg):
     stems.append("Fig14A_anion_shells")
 
     # ---- Fig14B bond angles
-    fig, ax = plt.subplots(1, 2, figsize=(183 * MM, 62 * MM))
+    fig, ax = plt.subplots(1, 2, figsize=(177.8 * MM, 62 * MM))
     fb = bad[bad["t_ps"] >= t_fin] if not bad.empty else bad
     angc = np.arange(1, 180, 2)
     cols_ = [f"deg_{a}" for a in angc]
@@ -193,7 +193,7 @@ def _figs(out, cfg):
     stems.append("Fig14B_bond_angles")
 
     # ---- Fig14C order vs time
-    fig, ax = plt.subplots(2, 2, figsize=(183 * MM, 96 * MM), sharex=True)
+    fig, ax = plt.subplots(2, 2, figsize=(177.8 * MM, 96 * MM), sharex=True)
     for k, a in enumerate(("F", "O")):
         d = sh[(sh["anion"] == a) & (sh["layer"] == "all") & (sh["n_cn4to8"] >= 3)] if not sh.empty else sh
         for r, (col, lab) in enumerate((("ordered_fraction", "classified ordered fraction"),
@@ -215,7 +215,7 @@ def _figs(out, cfg):
     stems.append("Fig14C_order_time")
 
     # ---- Fig14D Li sublattice vs height
-    fig, ax = plt.subplots(1, 2, figsize=(183 * MM, 62 * MM), sharey=True)
+    fig, ax = plt.subplots(1, 2, figsize=(177.8 * MM, 62 * MM), sharey=True)
     fl = lis[lis["t_ps"] >= t_fin] if not lis.empty else lis
     if fl.empty:
         for A in ax:
@@ -255,7 +255,7 @@ def _figs(out, cfg):
     stems.append("Fig14D_li_sublattice")
 
     # ---- Fig14E coherent domains
-    fig, ax = plt.subplots(1, 2, figsize=(183 * MM, 62 * MM))
+    fig, ax = plt.subplots(1, 2, figsize=(177.8 * MM, 62 * MM))
     A = ax[0]
     style_axes(A)
     if dom.empty or not _band(A, dom, groups, "largest_coherent_domain", grid):
@@ -287,7 +287,7 @@ def _figs(out, cfg):
     stems.append("Fig14E_coherent_domains")
 
     # ---- validation
-    fig, ax = plt.subplots(1, 3, figsize=(183 * MM, 62 * MM))
+    fig, ax = plt.subplots(1, 3, figsize=(177.8 * MM, 62 * MM))
     A = ax[0]
     style_axes(A)
     if st.empty:

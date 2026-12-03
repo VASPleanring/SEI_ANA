@@ -3,7 +3,8 @@
 Nature / Nature Communications / Nature Energy artwork rules applied here:
   * sans-serif (Arial, Helvetica; metric-compatible fallbacks), text 5-7 pt, panel letters
     8 pt bold lowercase, editable text in PDF/SVG (TrueType embedding);
-  * width 89 mm (single column) or 183 mm (double column), height <= 225 mm;
+  * JACS (ACS Appendix 2): width <= 84.6 mm (single column, 3.33 in) or 105.8-177.8 mm (double column, 4.167-7 in),
+    height <= 232.8 mm including the caption; lettering >= 4.5 pt (enforced >= 5 pt); lines >= 0.5 pt;
   * hairline-to-1 pt lines, no frames/shading/3D, colour-blind-safe muted palette;
   * one colour key for the species classes, used by all figures.
 set_style() is called once per figure module; rcParams are not changed afterwards.
@@ -60,7 +61,7 @@ COLORS = {
 
 # ---------------------------------------------------------------- geometry
 MM = 1.0 / 25.4
-WIDTH_IN = {"single": 89 * MM, "onehalf": 120 * MM, "double": 183 * MM}
+WIDTH_IN = {"single": 84.6 * MM, "onehalf": 120 * MM, "double": 177.8 * MM}   # JACS: 3.33 in / 7 in
 MAX_HEIGHT_IN = 225 * MM
 FONT = {"label": 7, "tick": 6, "legend": 6, "annot": 5.5, "panel": 8}
 LW = {"main": 1.0, "ref": 0.5, "edge": 0.5, "err": 0.5, "spine": 0.5}
@@ -493,18 +494,72 @@ def _hold_line(ln, gap_factor=5.0):
     ln.set_data(xs, ys)
 
 
+JACS = {"single_mm": 84.6, "double_min_mm": 105.8, "double_mm": 177.8, "max_h_mm": 232.8, "min_font_pt": 5.0,
+        "min_line_pt": 0.5}
+CHECK_ROWS = []                    # v6.26: one row per saved figure -> figures/figure_size_check.csv
+
+
+def jacs_fix(fig):
+    """ACS / JACS graphics rules (Appendix 2 of the JACS author guidelines): lettering >= 4.5 pt in the published
+    size (raised to min_font_pt), lines >= 0.5 pt. Returns (width_mm, height_mm, n_fonts_raised, n_lines_raised)."""
+    import matplotlib.text as mtext
+    from matplotlib.lines import Line2D
+    nf = nl = 0
+    for t in fig.findobj(mtext.Text):
+        if t.get_visible() and t.get_text().strip() and t.get_fontsize() < JACS["min_font_pt"]:
+            t.set_fontsize(JACS["min_font_pt"])
+            nf += 1
+    for ln in fig.findobj(Line2D):
+        lw = ln.get_linewidth()
+        if ln.get_visible() and 0 < lw < JACS["min_line_pt"] and ln.get_linestyle() not in ("None", ""):
+            ln.set_linewidth(JACS["min_line_pt"])
+            nl += 1
+    w, h = fig.get_size_inches() * 25.4
+    return float(w), float(h), nf, nl
+
+
+def _size_class(w, h):
+    if h > JACS["max_h_mm"] + 0.5:
+        return "too tall for one page (JACS <= 232.8 mm incl. caption)"
+    if w <= JACS["single_mm"] + 0.5:
+        return "single column"
+    if JACS["double_min_mm"] - 0.5 <= w <= JACS["double_mm"] + 0.5:
+        return "double column"
+    return "NOT JACS width (single <= 84.6 mm, double 105.8-177.8 mm)"
+
+
+def _write_check(out_dir):
+    import csv
+    root = out_dir
+    while os.path.basename(root) not in ("figures", "") and os.path.dirname(root) != root:
+        root = os.path.dirname(root)
+    root = root if os.path.basename(root) == "figures" else out_dir
+    with open(os.path.join(root, "figure_size_check.csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, ["figure", "width_mm", "height_mm", "class", "fonts_raised_to_min",
+                                "lines_raised_to_min", "dir"])
+        w.writeheader()
+        w.writerows(CHECK_ROWS)
+
+
 def save_figure(fig, out_dir: str, stem: str, notes=(), show: bool = False) -> None:
-    """Write the configured formats (PNG at 600 dpi; PDF/SVG keep editable text) and the notes."""
+    """Write the configured formats (PNG / TIFF at 600 dpi; PDF/SVG keep editable text) and the notes."""
     os.makedirs(out_dir, exist_ok=True)
     if CLOCK_AXES:
         _clock_axes(fig)
+    w_, h_, nf_, nl_ = jacs_fix(fig)
+    CHECK_ROWS.append({"figure": stem, "dir": out_dir, "width_mm": round(w_, 1), "height_mm": round(h_, 1),
+                       "class": _size_class(w_, h_), "fonts_raised_to_min": nf_, "lines_raised_to_min": nl_})
+    _write_check(out_dir)
     if STAGE_LINES and stem.startswith(("Fig", "SI_")):       # summary figures only (case figures start with the case)
         _stage_lines(fig)
     if not LEGEND_CASE_COUNTS and stem.startswith(("Fig", "SI_")):
         _strip_counts(fig)
     base = os.path.join(out_dir, stem)
     for ext in FORMATS:
-        fig.savefig(f"{base}.{ext}", dpi=600 if ext == "png" else None)
+        if ext in ("tif", "tiff"):                       # ACS: TIFF, >= 600 dpi for colour figures with text
+            fig.savefig(f"{base}.{ext}", dpi=600, pil_kwargs={"compression": "tiff_lzw"})
+        else:
+            fig.savefig(f"{base}.{ext}", dpi=600 if ext == "png" else None)
     with open(base + "_notes.txt", "w", encoding="utf-8") as fh:
         fh.write("\n".join(notes) + "\n")
     print(f"[saved] {base}.{{{','.join(FORMATS)}}}")

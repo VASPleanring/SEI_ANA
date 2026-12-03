@@ -256,6 +256,10 @@ def build_tables(results, tracks, cfg, pc, src, groups):
         for c_ in ("path", "zone_open", "kind"):
             if c_ not in ec:
                 ec[c_] = np.nan
+    if len(ec) and "t_open" in ec:                     # v6.26: opening time on the MD + kMC clock (Fig 5e)
+        cm = D.get("clock_maps") or {}
+        ec["t_open_clock_ps"] = [float(cm[c](np.array([t]))[0]) if (c in cm and np.isfinite(t)) else np.nan
+                                 for c, t in zip(ec["case"], ec["t_open"])]
     D["ec"] = ec = _w(ec, src, "p5a_ec_molecules.csv")
     D["anion_mol"] = _w(pd.DataFrame(anr), src, "p4d_anion_molecules.csv")
     D["origin"] = _w(pd.DataFrame(orr), src, "p5d_atom_origin.csv")

@@ -229,8 +229,16 @@ class Registry:
         ov = ((self.cfg.get("network") or {}).get("charge_overrides") or {}).get(self.id(k))
         if ov is not None:                               # v6.25: network.charge_overrides in every table too
             return str(ov)
+        lq = (getattr(self, "lock_charge", None) or {}).get(k)
+        if lq not in (None, ""):                         # v6.26: charge column of species_ids_lock.csv
+            from .species_labels import normalize_charge
+            return normalize_charge(lq)
         r = self.row(k)
         return (r.get("Assigned_Charge") or "") if (r and self.show_charge) else ""
+
+    def display(self, k):
+        """'structure' | 'formula' | '' from species_ids_lock.csv (v6.26)."""
+        return (getattr(self, "lock_display", None) or {}).get(k, "")
 
     def tex(self, k):
         """Formula with charge; network.charge_overrides {ID: 'x-'} replaces the charge in every figure."""

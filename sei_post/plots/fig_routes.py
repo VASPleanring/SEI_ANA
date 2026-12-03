@@ -112,7 +112,7 @@ def figure_routes(results, reg, cfg, out, tag="all", stem=None):
     if not blocks:
         print(f"[routes] {tag}: no route from the initial species to any target")
         return []
-    W = float(ncfg.get("width_mm", 183)) * MM
+    W = float(ncfg.get("width_mm", 177.8)) * MM
     Hmax = float(ncfg.get("max_height_mm", 260)) * MM
     rows = []                                          # (block, step index or -1 for the title)
     for bi, (k, path, rx) in enumerate(blocks):

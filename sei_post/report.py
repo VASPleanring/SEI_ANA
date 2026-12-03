@@ -188,7 +188,7 @@ def make_report(results, cfg, steps=FIG_STEPS):
             _depict.BOND_LW = float(f3_["bond_lw_pt"])
         _pg_ = str(n3_.get("page", "free")).lower()             # v6.18: A4 page presets of Fig3_network_all
         if _pg_ in ("a4_landscape", "a4_portrait"):
-            n3_["width_mm"], n3_["max_height_mm"] = (247.0, 183.0) if _pg_ == "a4_landscape" else (183.0, 247.0)
+            n3_["width_mm"], n3_["max_height_mm"] = (215.0, 177.8) if _pg_ == "a4_landscape" else (177.8, 215.0)
         if f3_.get("atom_label_bold") is not None:
             _depict.ATOM_LABEL_WEIGHT = "bold" if f3_.get("atom_label_bold") else "normal"
         shown += _run("network all", figure_network, "all", f3_.get("title", "all cases"),

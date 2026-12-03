@@ -79,21 +79,21 @@ network:
   column_labels: false          # 'Precursors, Step 1 ...' above the columns
   legend: false                 # main-route / other-flux legend
   scopes: groups                # one SI network per ensemble, plus the all-case network
-  width_mm: 183
-  max_height_mm: 260
+  width_mm: 177.8              # JACS double column (7 in)
+  max_height_mm: 215          # JACS: <= 232.8 mm including the caption
   gap_y_mm: 4.0                 # vertical gap between species
   layout_restarts: 64           # crossing minimisation restarts
   panel_label: ""
   structure_scale: 1.4
   min_structure_scale: 1.4
-  fit_page: false
+  fit_page: true                # JACS: drawings shrink until the network fits 177.8 x 215 mm
   col_gap_first_mm: 18
   col_gap_mm: 9
   col_gap_last_mm: 5
   col_gap_last_n: 2
   fig3_all:
     hide_ids: [I2, I3, R139,R135,R216,O73,R209,R109,O69]
-    page: free (247, 247)          # a4_landscape 247 x 183 mm | a4_portrait 183 x 247 mm | free (width_mm, max_height_mm)
+    page: free (177.8, 215)        # JACS double column 7 in x <= 9.17 in incl. caption | free (width_mm, max_height_mm)
     fit_page:  true #false            # shrink the drawings (never the text) until the network fits the page
     structure_scale: 2.6        # drawing size (bond length = 0.15 in x scale); start value of fit_page 1.6
     min_structure_scale: 1.2    # smallest drawing size fit_page may use 0.8
@@ -198,14 +198,14 @@ network_union:
     extra_hide_ids: [I2, I3]      # F- and O2- left out of the all-species figure
     keep_in: 2
     keep_out: 2
-    width_mm: 360
+    width_mm: 177.8              # JACS: one column of pages (was 360 mm)
     structure_scale: 0.9
   key:
     top_products: 10
     include_force_ids: true
     extra_ids: []
-    width_mm: 183
-    max_height_mm: 260
+    width_mm: 177.8              # JACS double column (7 in)
+    max_height_mm: 215          # JACS: <= 232.8 mm including the caption
     structure_scale: 1.05
 
 

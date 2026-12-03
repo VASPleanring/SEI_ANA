@@ -37,7 +37,7 @@ from .depict import label_tex
 from .style import COLORS, save_figure, set_style
 
 MM = 1 / 25.4
-DEFAULTS = {"min_net_events": 1, "page_mm": [183, 247], "row_mm": 5.0, "col_gap_mm": 8.0, "panel_gap_mm": 7.0,
+DEFAULTS = {"min_net_events": 1, "page_mm": [177.8, 215], "row_mm": 5.0, "col_gap_mm": 8.0, "panel_gap_mm": 7.0,
             "id_pt": 7.5, "formula_pt": 6.5, "number_pt": 4.8, "edge_numbers": True, "alt_frac": 0.6, "max_alt": 1,
             "edge_color": "#5E7FA8", "alt_color": "#B0B0B0", "edge_lw_min": 0.6, "edge_lw_max": 2.8}
 ROOT_ORDER = ("P1", "P2", "P3")

@@ -517,7 +517,7 @@ def _geometry(gross, reg, ncfg, top_n, dep, prec, restarts):
         colw.append(max(ws) if ws else 0.22)
     top = max(y[i] + height[i] / 2 for i in y)
     bot = min(y[i] - height[i] / 2 for i in y)
-    W_target = float(ncfg.get("width_mm", 183)) * MM
+    W_target = float(ncfg.get("width_mm", 177.8)) * MM
     gaps = _col_gaps(nL, ncfg, W_target - 2 * MARGIN - sum(colw))
     gx = float(np.mean(gaps)) if gaps else 0.0
     W = 2 * MARGIN + sum(colw) + sum(gaps)

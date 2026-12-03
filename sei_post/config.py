@@ -38,12 +38,12 @@ DEFAULTS = {
                       "time": "median", "node_time": True, "time_range_ps": None, "bond_lw_pt": 1.0,
                       "atom_label_bold": True, "edge_alpha": 0.85, "edge_lw_min": 0.5, "edge_lw_max": 3.4,
                       "all": {"style": "tree", "top_n": 999, "min_net_events": 1, "keep_in": 2, "keep_out": 2,
-                              "page_mm": [183, 247], "id_pt": 7.5, "formula_pt": 6.5, "row_mm": 5.0,
+                              "page_mm": [177.8, 215], "id_pt": 7.5, "formula_pt": 6.5, "row_mm": 5.0,
                               "width_mm": 360, "alt_frac": 0.6, "max_alt": 1, "max_height_mm": 250,
                               "extra_hide_ids": ["I2", "I3"],
                               "structure_scale": 0.9, "gap_y_mm": 5.5},
                       "key": {"top_products": 10, "include_force_ids": True, "extra_ids": [], "keep_in": 1,
-                              "keep_out": 0, "width_mm": 183, "max_height_mm": 260, "structure_scale": 1.05,
+                              "keep_out": 0, "width_mm": 177.8, "max_height_mm": 215, "structure_scale": 1.05,
                               "min_structure_scale": 0.7, "fit_page": True, "gap_y_mm": 5.5}},
     # v6.14: species renumbered 1, 2, 3, ... (old dictionary IDs in species_id_map.csv); order first_seen | class |
     # abundance; prefix e.g. "S" gives S1, S2, ...
@@ -115,7 +115,7 @@ DEFAULTS = {
     # reaction network (fig_network): selection, forced species, page size
     "network": {"top_n": 21, "min_top_n": 21, "min_net_events": 2, "keep_in": 2, "keep_out": 1,
                 "keep_strong_frac": 0.5, "edge_labels": "none", "edge_color": "light", "edge_alpha": 0.45,
-                "width_mm": 183, "max_height_mm": 260, "panel_label": "",
+                "width_mm": 177.8, "max_height_mm": 215, "panel_label": "",
                 "show_title": True,
                 "force_ids": ["O55", "O49", "R110", "R186", "R187", "R192", "O84"], "scopes": "groups",
                 # products whose route from the initial molecules is drawn; number of main final

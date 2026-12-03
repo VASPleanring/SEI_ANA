@@ -2,9 +2,8 @@
 
 Loaded from plots/__init__.py (install_paper.py adds the import), so it is active for every network figure of the
 main program: Fig3_network_all and its variants, the union / key figures and the designs (A-E).
-  * display_depiction (in depict, fig_network and fig_network_union) never draws a precursor, organic or
-    intermediate species as text: for these species text_only_ids, by_formula.text_only, text_only_classes and
-    text_only_all are ignored (inorganic species and gases follow the YAML as before);
+  * v6.26: structure or formula of every species from the display column of species_ids_lock.csv (YAML
+    text_only_ids win); organic classes are no longer text by class;
   * figure_network is wrapped: the network block gets a taller geometry (network.layout_v, defaults below):
     vertical gap x gap_y_scale (at least gap_y_min_mm), larger minimum cell height, higher page limit, no closing
     of empty bands, arrow ports spread wider (needs the fig_network.py edit of install_paper.py);
@@ -28,7 +27,8 @@ try:
 except Exception:                                        # pragma: no cover
     _fu = None
 
-LAYOUT_V = {"enabled": True, "gap_y_scale": 2.0, "gap_y_min_mm": 6.0, "node_min_h_mm": 22.0, "max_height_mm": 340.0,
+# v6.26: page limits of JACS (double column 177.8 mm, <= 232.8 mm with the caption -> 215 mm for the figure)
+LAYOUT_V = {"enabled": True, "gap_y_scale": 1.6, "gap_y_min_mm": 5.0, "node_min_h_mm": 18.0, "max_height_mm": 215.0,
             "port_gap_in": 0.16, "port_frac": 0.85, "organic_structures": True}
 STRUCT_CLASSES = ("precursor", "organic", "intermediate")
 _ORIG_DD = getattr(_dp, "display_depiction", None)
@@ -47,34 +47,16 @@ def _is_text(dep):
 
 
 def display_depiction(reg, k, *args, **kwargs):
-    cls = None
+    """The depiction decided by depict.display_depiction (YAML text_only_ids > display column of
+    species_ids_lock.csv > class); only logged here for the depiction check."""
+    dep = _ORIG_DD(reg, k, *args, **kwargs)
     try:
-        cls = reg.cls(k)
+        cls, sid = reg.cls(k), reg.id(k)
     except Exception:
-        pass
-    force = _STATE["on"] and cls in STRUCT_CLASSES
-    if force and _ORIG_DD is not None:
-        try:                                             # drop the structure classes from the text-only classes
-            ba = inspect.signature(_ORIG_DD).bind_partial(reg, k, *args, **kwargs)
-            for name, val in list(ba.arguments.items()):
-                if "class" in name and isinstance(val, (list, tuple, set)):
-                    ba.arguments[name] = [c for c in val if c not in STRUCT_CLASSES]
-            args, kwargs = ba.args[2:], ba.kwargs
-        except Exception:
-            pass
-        saved = getattr(_dp, "TEXT_ONLY_IDS", set())
-        _dp.TEXT_ONLY_IDS = set()
-        try:
-            dep = _ORIG_DD(reg, k, *args, **kwargs)
-        finally:
-            _dp.TEXT_ONLY_IDS = saved
-    else:
-        dep = _ORIG_DD(reg, k, *args, **kwargs)
-    try:
-        sid = reg.id(k)
-    except Exception:
-        sid = k
-    _STATE["log"].append({"id": sid, "key": k, "class": cls, "forced_structure": force, "drawn_as_text": _is_text(dep)})
+        cls, sid = None, k
+    disp = reg.display(k) if hasattr(reg, "display") else ""
+    _STATE["log"].append({"id": sid, "key": k, "class": cls, "forced_structure": disp or "class rule",
+                          "drawn_as_text": _is_text(dep)})
     return dep
 
 
@@ -86,7 +68,8 @@ def figure_network(tag, title, results, reg, cfg, out, *args, **kwargs):
         gy = float(net.get("gap_y_mm", 3.0) or 3.0)
         net.update(gap_y_mm=max(gy * float(lv["gap_y_scale"]), float(lv["gap_y_min_mm"])),
                    node_min_h_mm=max(float(net.get("node_min_h_mm", 0) or 0), float(lv["node_min_h_mm"])),
-                   max_height_mm=max(float(net.get("max_height_mm", 0) or 0), float(lv["max_height_mm"])),
+                   max_height_mm=min(float(net.get("max_height_mm", lv["max_height_mm"]) or lv["max_height_mm"]),
+                                     float(lv["max_height_mm"])),
                    compact_y=False, text_only_all=False)
         net.setdefault("port_gap_in", lv["port_gap_in"])
         net.setdefault("port_frac", lv["port_frac"])
@@ -112,9 +95,9 @@ def figure_network(tag, title, results, reg, cfg, out, *args, **kwargs):
                 if r["key"] not in seen:
                     seen.add(r["key"])
                     w.writerow({**r, "rdkit": has_rdkit})
-        txt = [r for r in _STATE["log"] if r["forced_structure"] and r["drawn_as_text"]]
+        txt = [r for r in _STATE["log"] if r["forced_structure"] == "structure" and r["drawn_as_text"]]
         if txt:
-            print(f"[network] {len({r['key'] for r in txt})} organic species still drawn as text in {tag} "
+            print(f"[network] {len({r['key'] for r in txt})} species with display=structure drawn as text in {tag} "
                   f"(RDKit {has_rdkit}); see {stem}")
     except Exception:
         pass

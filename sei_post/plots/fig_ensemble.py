@@ -133,25 +133,50 @@ SIG_A, SIG_B = 0.8, 4.0     # smoothing window (Gaussian sigma, grid steps): Fig
 MIN_CASE_FRAC = 0.5          # time curves: drawn where >= half of the cases (and >= 2) cover the time
 
 
-def _thickness_panel(a, lay, groups):
-    tmax = float(lay["t_ps"].max())
-    grid = inv(np.linspace(0.0, fwd(tmax), 160))          # equal steps on the MD + kMC clock axis
-    for i, g in enumerate(groups):
-        curves = [_thickness(f.sort_values("t_ps")) for _, f in lay[lay["group"] == g].groupby("case")]
-        res = _mean_band(curves, grid, sigma=SIG_A * 2, time=True, min_frac=MIN_CASE_FRAC)
-        if res is None:
-            continue
-        m, s, _cnt, _Y = res
-        m, s = m.copy(), s.copy()
-        m[0], s[0] = 0.0, 0.0                             # thickness starts at 0 at t = 0
-        col = _gcol(g, i)
-        ok = np.isfinite(m)
-        a.plot(grid[ok], m[ok], color=col, lw=1.1, label=glab(g))
-        a.fill_between(grid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.18, lw=0)
+def _thickness_panel(a, lay, groups, out=None):
+    """SEI thickness on the MD + kMC clock. v6.26: the curves of PaperFig3b (paper step,
+    figures/source_data/paper/p3_clock_series.csv: z_SEI from the product fraction phi(z) = 0.5 crossing, every
+    case from (0, 0), linear inside an MD segment and held across kMC waiting times, drawn where >= half of the cases
+    cover the time, smoothed over 0.05 decades) - one thickness definition in the whole paper. Without the paper
+    tables: z_top of the main analysis (top of the SEI products), marked in the notes."""
+    import os
+    import pandas as pd
+    p = os.path.join(out or "", "source_data", "paper", "p3_clock_series.csv")
+    c = pd.read_csv(p) if out and os.path.isfile(p) and os.path.getsize(p) > 0 else pd.DataFrame()
+    c = c[c["quantity"] == "SEI thickness"] if len(c) else c
+    if len(c):
+        for i, g in enumerate(groups):
+            d = c[c["group"] == g].sort_values("t_clock_ps")
+            if d.empty:
+                continue
+            col = _gcol(g, i)
+            a.plot(d["t_clock_ps"], d["mean"], color=col, lw=1.1, label=glab(g))
+            a.fill_between(d["t_clock_ps"], d["mean"] - d["sd"].fillna(0), d["mean"] + d["sd"].fillna(0),
+                           color=col, alpha=0.18, lw=0)
+        tmax = float(c["t_clock_ps"].max())
+        a.set_ylabel("SEI thickness $z_\\mathrm{SEI}$ (\u00c5)")
+        src_note = "paper"
+    else:
+        tmax = float(lay["t_ps"].max())
+        grid = inv(np.linspace(0.0, fwd(tmax), 160))      # equal steps on the MD + kMC clock axis
+        for i, g in enumerate(groups):
+            curves = [_thickness(f.sort_values("t_ps")) for _, f in lay[lay["group"] == g].groupby("case")]
+            res = _mean_band(curves, grid, sigma=SIG_A * 2, time=True, min_frac=MIN_CASE_FRAC)
+            if res is None:
+                continue
+            m, s, _cnt, _Y = res
+            m, s = m.copy(), s.copy()
+            m[0], s[0] = 0.0, 0.0
+            col = _gcol(g, i)
+            ok = np.isfinite(m)
+            a.plot(grid[ok], m[ok], color=col, lw=1.1, label=glab(g))
+            a.fill_between(grid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.18, lw=0)
+        a.set_ylabel("SEI top $z_\\mathrm{top}$ (\u00c5)")
+        src_note = "z_top"
     a.set_xlabel("MD time (ps)")                          # converted to the MD + kMC clock axis on saving
-    a.set_ylabel("SEI thickness (\u00c5)")
     a.set_ylim(bottom=0)
     a.set_xlim(0, tmax)
+    return src_note
 
 
 def _inorganic_share_panel(c, lay, groups):
@@ -213,15 +238,17 @@ def fig06(src, out, groups):
     from .style import MM
     lay, ff = src("layers_timeseries.csv"), src("final_fragments.csv")
     G4 = groups[:4]
-    fig = plt.figure(figsize=(183 * MM, 225 * MM))
-    gs = fig.add_gridspec(3, 2, height_ratios=[0.85, 1.25, 1.25], hspace=0.42, wspace=0.62,
-                          top=0.95, bottom=0.05, left=0.10, right=0.98)
+    # JACS double column: 177.8 mm wide, 200 mm high (caption below fits in 232.8 mm)
+    fig = plt.figure(figsize=(177.8 * MM, 200 * MM))
+    gs = fig.add_gridspec(3, 2, height_ratios=[1.0, 1.25, 1.25], width_ratios=[1.0, 1.0], hspace=0.38,
+                          wspace=0.75, top=0.955, bottom=0.05, left=0.115, right=0.985)
     a, b = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
+    how = "z_top"
     if lay.empty:
         no_data(a, "no layer data")
         no_data(b, "no layer data")
     else:
-        _thickness_panel(a, lay, groups)
+        how = _thickness_panel(a, lay, groups, out)
         _inorganic_share_panel(b, lay, groups)
     pos = [fig.add_subplot(gs[1 + k // 2, k % 2]) for k in range(4)]
     for k, ax in enumerate(pos):
@@ -233,18 +260,23 @@ def fig06(src, out, groups):
             _position_panel(ax, ff, G4[k])
     for p, l in zip([a, b] + pos[:len(G4)], "abcdef"):
         panel_label(p, l)
-    h_, l_ = a.get_legend_handles_labels()
-    if h_:
-        fig.legend(h_, l_, loc="upper center", ncol=len(h_), frameon=False, fontsize=FONT["legend"],
-                   bbox_to_anchor=(0.5, 0.995))
+    from matplotlib.lines import Line2D                  # one legend for every electrolyte (a may show fewer)
+    h_ = [Line2D([], [], color=_gcol(g, i), lw=1.4, label=glab(g)) for i, g in enumerate(groups)]
+    fig.legend(handles=h_, loc="upper center", ncol=len(h_), frameon=False, fontsize=FONT["legend"],
+               bbox_to_anchor=(0.5, 0.998))
+    note_a = ("a: SEI thickness z_SEI of PaperFig3b (same table, figures/source_data/paper/p3_clock_series.csv): "
+              "product fraction phi(z) = 0.5 crossing per 5-ps block, every case from (0, 0), linear inside an MD "
+              "segment and held across kMC waiting times, mean +- SD where >= half of the cases (and >= 2) cover "
+              "the MD + kMC time, smoothed over 0.05 decades." if how == "paper" else
+              "a: SEI top z_top of the main analysis (paper step not run: run it so that a shows z_SEI of "
+              "PaperFig3b); every case from (0, 0), held across kMC waiting times, >= half of the cases.")
     save_figure(fig, out, "Fig06_ensemble_sei_growth",
-                ["a: SEI thickness z_top on the MD + kMC clock (MD time + kMC waiting times); every case from (0, 0), "
-                 "held constant across kMC waiting times; mean +- SD over the cases where at least half of the cases "
-                 "(and >= 2) cover the time, Gaussian-smoothed on the clock axis.",
+                [note_a,
                  "b: final window; inorganic share = mean inorganic atoms / mean SEI-product atoms per layer; boxes = "
                  "cases.",
                  "c-f: final frame of every case of the electrolyte, pooled; boxes: median and quartiles of the heights "
-                 "of each fragment (14 most abundant non-precursor species); shaded: SEI thirds of the median z_top."])
+                 "of each fragment (14 most abundant non-precursor species); shaded: SEI thirds of the median z_top. "
+                 "Labels: new ID, formula and the charge of species_ids_lock.csv (YAML charge_overrides win)."])
 
 
 def fig06s(src, out, groups):
@@ -255,7 +287,7 @@ def fig06s(src, out, groups):
     ev = src("events.csv")
     if "reversal" in ev.columns and len(ev):
         ev = ev[ev["reversal"].astype(str).str.lower() != "true"]
-    fig, (b, d) = plt.subplots(1, 2, figsize=(183 * MM, 70 * MM), layout="constrained")
+    fig, (b, d) = plt.subplots(1, 2, figsize=(177.8 * MM, 70 * MM), layout="constrained")
     n = len(groups)
     if pfin.empty:
         no_data(b, "no final profiles")
@@ -720,3 +752,17 @@ def draw(source, out, cfg=None):
             import traceback
             print(f"[FAIL] {fn.__name__}: {exc}\n{traceback.format_exc()}")
         plt.close("all")
+
+
+def draw_growth(source, out, cfg=None):
+    """Redraw Fig06 and Fig06A after the paper step (v6.26): panel a then shows the z_SEI curves of PaperFig3b."""
+    set_style((cfg or {}).get("dpi", 600))
+    _FINAL_PS["v"] = float(((cfg or {}).get("windows") or {}).get("final_window_ps", 20.0))
+    src = Source(source)
+    if not len(src("timeseries.csv")):
+        return
+    groups = [g for g in GROUP_ORDER if g in set(src("timeseries.csv")["group"])]
+    groups += [g for g in src.groups() if g not in groups]
+    from .fig_growth import fig06abc
+    fig06(src, out, groups)
+    fig06abc(src, out, groups, cfg)

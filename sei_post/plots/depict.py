@@ -288,7 +288,14 @@ def display_depiction(reg, k, display_smiles=None, text_only_classes=TEXT_ONLY_C
             return depiction_from_smiles(tmpl[hit])
         except Exception:
             pass
-    if reg.cls(k) in tuple(text_only_classes or ()) or sid in TEXT_ONLY_IDS:
+    if sid in TEXT_ONLY_IDS:                             # YAML text_only_ids / by_formula first
+        return text_depiction(label or reg.tex(k))
+    disp = reg.display(k) if hasattr(reg, "display") else ""
+    if disp == "formula":                                # v6.26: display column of species_ids_lock.csv
+        return text_depiction(label or reg.tex(k))
+    if disp == "structure":
+        return depiction(reg, k)
+    if reg.cls(k) in tuple(text_only_classes or ()):
         return text_depiction(label or reg.tex(k))
     return depiction(reg, k)
 

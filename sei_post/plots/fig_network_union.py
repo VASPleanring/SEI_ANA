@@ -66,7 +66,7 @@ DEFAULTS = {
             "width_mm": 360, "max_height_mm": 250, "structure_scale": 0.9, "gap_y_mm": 5.5,
             "layout_restarts": 24, "col_gap_first_mm": 14, "col_gap_mm": 10, "col_gap_last_mm": 8},
     "key": {"match_fig3": True, "top_products": 10, "include_force_ids": True, "extra_ids": [], "min_net_events": 2,
-            "keep_in": 1, "keep_out": 0, "width_mm": 183, "max_height_mm": 260, "structure_scale": 1.05,
+            "keep_in": 1, "keep_out": 0, "width_mm": 177.8, "max_height_mm": 260, "structure_scale": 1.05,
             "min_structure_scale": 0.7, "fit_page": True, "gap_y_mm": 5.5, "layout_restarts": 64,
             "col_gap_first_mm": 14, "col_gap_mm": 10, "col_gap_last_mm": 8},
 }

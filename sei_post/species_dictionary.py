@@ -239,7 +239,8 @@ def charge_tex(charge):
     try:
         q = int(float(charge))
     except (TypeError, ValueError):
-        return ""
+        t = str(charge or "").strip()                    # v6.26: text charges such as 'x-'
+        return "" if t.lower() in ("", "nan", "none") else t
     if q == 0:
         return ""
     mag = "" if abs(q) == 1 else str(abs(q))

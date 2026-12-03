@@ -39,7 +39,7 @@ def figure_energy_alignment(out_fig, cfg):
     nc = 3 if n > 4 else 2
     nr = math.ceil(n / nc)
     set_style(cfg.get("dpi", 600))
-    fig, ax = plt.subplots(nr, nc, figsize=(183 * MM, (10 + 52 * nr) * MM), squeeze=False)
+    fig, ax = plt.subplots(nr, nc, figsize=(177.8 * MM, (10 + 52 * nr) * MM), squeeze=False)
     flat = list(ax.ravel())
     for k, case in enumerate(pairs):
         a_ = flat[k]

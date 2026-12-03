@@ -284,7 +284,7 @@ def figure_requested(results, reg, cfg, out):
     stems = []
     for pi, page in enumerate(pages, 1):
         Hp = 18 + 42 * len(page)
-        fig = plt.figure(figsize=(183 * MM, Hp * MM))
+        fig = plt.figure(figsize=(177.8 * MM, Hp * MM))
         gs = fig.add_gridspec(len(page), 3, width_ratios=[1.0, 1.05, 1.05], left=0.06, right=0.97,
                               top=1 - 15 / Hp, bottom=0.04, hspace=1.05, wspace=0.95)
         for ri, (fid, k, status, note, ts, form, cons, routes) in enumerate(page):

@@ -74,6 +74,17 @@ def main():
         ("merged Fig06 written", os.path.isfile(os.path.join(fig, "Fig06_ensemble_sei_growth.png"))),
         ("Fig07 no longer written", not os.path.isfile(os.path.join(fig, "Fig07_ensemble_species_position.png"))),
         ("PaperFig3_growth written", os.path.isfile(os.path.join(fig, "paper", "PaperFig3_growth.png"))),
+        ("lock: charge and display filled", all(r.get("charge") not in (None,) and r.get("display") in
+                                               ("structure", "formula") for r in rows(os.path.join(work,
+                                                                                                    "species_ids_lock.csv")))),
+        ("F- labelled with its charge", any(r["formula"] == "F" and r["charge"] == "-1" for r in reg2)),
+        ("C3O-like H-free small species drawn as formula",
+         all(r["drawn_as_text"] == "True" for r in dep if r["key"].split("#")[0] in ("CO", "C", "O", "F", "CO3"))),
+        ("JACS widths of all figures", all("NOT JACS" not in r["class"]
+                                           for r in rows(os.path.join(fig, "figure_size_check.csv"))
+                                           if not r["figure"].startswith(("Fig3U_all_all", "FigS1b")))),
+        ("Fig06 a from the PaperFig3b table", "PaperFig3b (same table" in
+         open(os.path.join(fig, "Fig06_ensemble_sei_growth_notes.txt")).read()),
         ("no FAIL in the logs", "[FAIL]" not in log1 + log2 and "Traceback" not in log1 + log2),
     ]
     bad = 0

@@ -24,6 +24,23 @@ def _groups(results, cfg):
     return [g for g in order if g in present] + [g for g in present if g not in order]
 
 
+def smooth_blocks(z, n=5):
+    """Running median of n blocks, then running mean of n blocks (edges: shorter windows)."""
+    z = np.asarray(z, float)
+    h = n // 2
+    med = np.array([np.nanmedian(z[max(0, i - h):i + h + 1]) for i in range(len(z))])
+    return np.array([np.nanmean(med[max(0, i - h):i + h + 1]) for i in range(len(z))])
+
+
+def first_sustained(z, level, hold):
+    """First index from which z stays >= level for the next `hold` blocks (or to the end)."""
+    ok = np.asarray(z) >= level
+    for i in np.flatnonzero(ok):
+        if ok[i:i + hold].all():
+            return int(i)
+    return None
+
+
 def representative(D, tracks, pc, groups, group=None):
     if pc.get("representative_case") and pc["representative_case"] in tracks:
         return pc["representative_case"], "set by paper.representative_case"
@@ -98,19 +115,30 @@ def run_paper(results, cfg, figdir, rebuild=False):
     if srep in by:
         try:
             zs = np.array(D.get("zsei_t", {}).get(srep) or [], float)
-            targets = []
+            targets, zval = [], {}
             if len(zs):
-                zf = float(np.nanmean(zs[-3:, 1]))
+                # v6.26: the per-block z_sei is noisy (one block can reach 90 % long before the layer does). The
+                # criterion uses the smoothed series (running median of 5 blocks, then mean of 5), the final value
+                # is the median of its last 20 %, and the fraction must hold for snapshot_hold_ps afterwards.
+                zsm = smooth_blocks(zs[:, 1])
+                nfin = max(5, int(round(0.2 * len(zsm))))
+                zf = float(np.nanmedian(zsm[-nfin:]))
+                hold = max(1, int(round(float(pc.get("snapshot_hold_ps", 50.0)) / max(np.median(np.diff(zs[:, 0])), 1e-9))))
                 for f in pc.get("snapshot_growth") or []:
-                    k = np.flatnonzero(zs[:, 1] >= float(f) * zf)
-                    if len(k):
-                        targets.append((zs[k[0], 0], f"SEI at {100 * float(f):.0f} % of its final thickness",
-                                        f"first 5-ps block with z_sei >= {float(f):g} x final ({zf:.1f} A)"))
+                    k = first_sustained(zsm, float(f) * zf, hold)
+                    if k is not None:
+                        lab = f"SEI at {100 * float(f):.0f} % of its final thickness"
+                        targets.append((zs[k, 0], lab, f"first 5-ps block whose smoothed z_sei stays >= {float(f):g} x "
+                                                         f"final ({zf:.1f} A) for {hold} blocks"))
+                        zval[lab] = float(zsm[k])
+                zval["final state"] = zf
             targets.append((float(tracks[srep]["t_end"]), "final state", "last frame"))
             sn = make_snapshots(case_for(by[srep]), targets, cfg, out, src, tracks.get(srep), pc, clocks.get(srep))
             if len(sn):
-                extra += [f"[snapshots] {r.label}: MD {r.t_ps:.1f} ps, clock {r.t_clock_ps:.4g} ps ({r.selection})"
-                          for r in sn.itertuples()]
+                sn["z_sei_smoothed_A"] = [zval.get(x, np.nan) for x in sn["label"]]   # the value of the curve
+                sn.to_csv(os.path.join(src, "p3a_snapshots.csv"), index=False)
+                extra += [f"[snapshots] {r.label}: MD {r.t_ps:.1f} ps, clock {r.t_clock_ps:.4g} ps, smoothed z_sei "
+                          f"{r.z_sei_smoothed_A:.1f} A ({r.selection})" for r in sn.itertuples()]
         except Exception:
             print(f"[FAIL] snapshots\n{traceback.format_exc()}")
     dft = read_results(pc, cfg.get("config_path"))
@@ -151,4 +179,11 @@ def run_paper(results, cfg, figdir, rebuild=False):
         except Exception:
             print(f"[FAIL] diagnostics\n{traceback.format_exc()}")
     print(f"[paper] figures: {out}; tables: {src}; logs: {logs}; diagnostics: {diag}")
+    try:                                                 # v6.26: Fig06 a with the z_SEI curves of PaperFig3b
+        from ..plots.fig_ensemble import draw_growth
+        main_src = os.path.join(os.path.dirname(os.path.abspath(figdir)), "source_data")
+        if os.path.isdir(main_src):
+            draw_growth(main_src, figdir, cfg)
+    except Exception:
+        print(f"[FAIL] Fig06 redraw after the paper step\n{traceback.format_exc()}")
     return D

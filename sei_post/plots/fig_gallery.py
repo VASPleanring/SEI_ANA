@@ -112,7 +112,7 @@ def figure_gallery(keys, reg, out, cfg, ncol=None, stem="FigS1_species_key", per
         return
     ncol = int(ncol or NCOL)
     ncfg = cfg.get("network") or {}
-    span = _spans(keys, reg, ncfg, 183 * MM / ncol)
+    span = _spans(keys, reg, ncfg, 177.8 * MM / ncol)
     pages = _layout(keys, reg, ncol, span)
     multi = len(pages) > 1
     if os.path.isdir(out):                                   # pages of an earlier run with another page count
@@ -170,7 +170,7 @@ def _page(blocks, reg, out, cfg, ncol, stem, details, page, n_pages, n_total, sp
     ncfg = cfg.get("network") or {}
     tclasses = ncfg.get("text_only_classes", ["inorganic", "gas"]) or []
     covr = ncfg.get("charge_overrides")
-    W = 183 * MM
+    W = 177.8 * MM
     cw = W / ncol
     H = HEAD_H + sum(SEC_H if b[0] == "sec" else CELL_H for b in blocks) + 0.04
     fig = plt.figure(figsize=(W, H))
