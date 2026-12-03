@@ -22,6 +22,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from ..clock import fwd, inv
 from .fig_ensemble import _mean_band
 from .style import glab, group_color, ordered_groups, save_figure, set_style, style_axes
 
@@ -78,7 +79,7 @@ def _figs(out, cfg):
     oc = cfg.get("lattice") or {}
     w0, w1 = (oc.get("ref_window_ps") or [5.0, 25.0])
     set_style(cfg.get("dpi", 600))
-    grid = np.linspace(0, float(F["t_ps"].max()), 80)
+    grid = inv(np.linspace(0, fwd(float(F["t_ps"].max())), 80))   # v6.25: clock axis
     fig, ax = plt.subplots(3, 2, figsize=(183 * MM, 165 * MM))
     A = ax[0, 0]
     style_axes(A)

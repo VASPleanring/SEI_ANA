@@ -172,8 +172,11 @@ class Registry:
             if p and os.path.isfile(p):
                 with open(p, newline="", encoding="utf-8") as fh:
                     for row in csv.DictReader(fh):
-                        if row.get("key") in self.sp and row.get("id"):
-                            fixed[row["key"]] = row["id"].strip()
+                        # v6.25: the dictionary ID (old_id) - never the renumbered 'ID-...' of an earlier run, whose
+                        # first letter would make every species 'inorganic'
+                        sid = (row.get("old_id") or row.get("id") or "").strip()
+                        if row.get("key") in self.sp and re.match(r"^[PROIG]\d+$", sid):
+                            fixed[row["key"]] = sid
         ids = {}
         for k in self.sp:
             if k in PRECURSOR_KEYS:
@@ -205,8 +208,10 @@ class Registry:
         """Figure class from the ID prefix, identical in every figure:
         precursor (P) / intermediate (R) / organic (O) / inorganic (I) / gas (G)."""
         from .species_dictionary import ROLE_CLASS
-        sid = (getattr(self, "old_ids", None) or self.ids).get(k, "?")      # v6.14: class from the dictionary ID
-        return ROLE_CLASS.get(str(sid)[:1], self.sp[k]["cls"])
+        sid = str((getattr(self, "old_ids", None) or self.ids).get(k, "?"))  # v6.14: class from the dictionary ID
+        if not re.match(r"^[PROIG]\d+$", sid):          # v6.25: a renumbered ID ('ID-004') carries no class
+            return self.sp[k]["cls"]
+        return ROLE_CLASS.get(sid[:1], self.sp[k]["cls"])
 
     def row(self, k):
         return self.dict_rows.get(self.id(k))
@@ -221,6 +226,9 @@ class Registry:
         return display_formula(self.sp[k]["formula"])
 
     def charge(self, k):
+        ov = ((self.cfg.get("network") or {}).get("charge_overrides") or {}).get(self.id(k))
+        if ov is not None:                               # v6.25: network.charge_overrides in every table too
+            return str(ov)
         r = self.row(k)
         return (r.get("Assigned_Charge") or "") if (r and self.show_charge) else ""
 
@@ -261,7 +269,8 @@ class Registry:
         for k, sid in self.ids.items():
             s, st = self.sp[k], self.stats[k]
             r = self.row(k) or {}
-            rows.append({"id": sid, "old_id": (getattr(self, "old_ids", None) or {}).get(k, sid), "key": k,
+            rows.append({"id": sid, "old_id": (getattr(self, "old_ids", None) or {}).get(k, sid),
+                         "dictionary_id": (getattr(self, "dict_ids", None) or {}).get(k, ""), "key": k,
                          "formula": self.formula(k), "class": self.cls(k),
                          "graph_class": s["cls"], "charge": self.charge(k),
                          "dict_species_key": r.get("Species_Key", ""),

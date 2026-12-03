@@ -6,7 +6,34 @@
 读入每个算例的 `trajectories/stage_<s>_md_<r>.extxyz`，重建化学键与反应事件，统计物种演化、
 反应网络、Li 输运与晶格有序度、RDF、Steinhardt 序参量等，输出论文级 PNG(600 dpi)/PDF 图与源数据表。
 
-当前版本：`6.24.0`（`sei_post/__init__.py`）。
+当前版本：`6.25.0`（`sei_post/__init__.py`）。
+
+## v6.25 更新
+
+### 时间
+- **时间戳**：所有表格和图的时间戳统一为 **MD + kMC 时间**，即 MD 时间加上此前所有 kMC 步的等待时间 τ。实现见 `sei_post/clock.py`。MD 时间只在分析内部使用（键历史、窗口、缓存）。
+- **时间轴**：标为 "MD time" 的坐标轴在保存图片时自动换成 MD + kMC 时间轴，刻度为 0, 10ⁿ ps，曲线可以从 0 开始。
+  - 在 kMC 等待期间，曲线保持上一段 MD 结束时的值，不在跳跃两侧连成斜线。
+  - 组平均曲线在这条时间轴上等间距分箱。
+- **阶段虚线**：默认关闭，可用 `stage_lines: true` 恢复。
+
+### 物种编号（`species_ids_lock.csv`）
+- **类别判断**：修复了缓存重跑时所有物种被判为 inorganic、2D 结构图全部丢失的问题。原因是 `species_registry.csv` 里的 `ID-xxx` 编号被当作字典编号读回。
+- **old_id**：锁文件中的 old_id 强制生效。YAML 里的旧编号（force_ids、hide_ids、charge_overrides 等）先通过锁文件找到物种，每个编号的解析结果写入 `source_data/yaml_id_resolution.csv`。
+- **丢失物种**：锁中有、本轮找不到的物种写入 `species_missing_vs_lock.csv`。
+- **重新编号**：`species_ids.compact: true` 把本轮存在的物种按锁中顺序重新编号为 1..N。
+  - 新旧编号对照：`species_id_renumbering.csv`。
+  - 旧锁备份：`species_ids_lock_before_compact.csv`。
+- **电荷**：`charge_overrides`（如 `x-`）现在同时作用于所有表格、物种标签和 paper 日志。
+
+### 图
+- **Fig06_ensemble_sei_growth**：由原 Fig06a（SEI 厚度，MD + kMC 时间）、Fig06c（各层无机比例）和原 Fig07（各电解液主要物种的最终位置）合并而成。原 Fig06b 和 Fig06d 移到 `Fig06S_ensemble_density_branching`。
+- **网络图**：前驱体、有机物和中间体一律画 2D 结构式，并检查每个物种是否成功画出。
+- **paper 图**：PaperFig3a 以 LiFSI 轨迹为例；PaperFig3b 中每条轨迹从 (0, 0) 出发，横轴为 0, 10ⁿ ps。
+
+### 测试
+- `python tests/run_pipeline_synthetic.py <目录>`：用合成轨迹跑完整流程两遍，第二遍走缓存。
+- `python tests/paper_selftest/run_selftest.py <目录>`：paper 步骤自检。
 
 ## 目录结构
 

@@ -86,8 +86,8 @@ def build_tables(results, tracks, cfg, pc, src, groups):
             z0 = rows_[0][1] if rows_ else np.nan
         zsei_t[r["name"]] = rows_
         if rows_:
-            a = np.array(rows_, float)
-            series.append(("SEI thickness", r["group"], r["name"], a[:, 0], a[:, 1]))
+            a = np.array(rows_, float)                   # v6.25: every trajectory starts at (t = 0, z_sei = 0)
+            series.append(("SEI thickness", r["group"], r["name"], np.r_[0.0, a[:, 0]], np.r_[0.0, a[:, 1]]))
         pre = bool(np.isfinite(z0) and z0 > float(pc["preformed_A"]))
         roles.append({"group": r["group"], "case": r["name"], "t_end_ps": t_end_of(r), "z_sei_first_block_A": z0,
                       "preformed_SEI": pre})

@@ -13,6 +13,7 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
+from .clock import ck1
 from .export import export_all
 from .registry import HAS_RDKIT, Registry
 
@@ -40,6 +41,19 @@ def _run(name, fn, *a):
 
 
 def _stage_edges(results, cfg):
+    """Reaction stages on the MD + kMC clock (v6.25): the MD-time edges below, each mapped to the clock (median over
+    the cases), because every time stamp of the figures is a clock time."""
+    from .clock import ck_global
+    e = _stage_edges_md(results, cfg)
+    out = []
+    for x in e:
+        v = ck_global(x)
+        if not out or v > out[-1]:
+            out.append(v)
+    return out if len(out) >= 2 else e
+
+
+def _stage_edges_md(results, cfg):
     """Reaction stages = the n_windows time windows [0, W] of the ensemble figures, from ALL cases."""
     st_ = cfg.get("reaction_stages_ps")
     if st_:                                              # v6.14: explicit stages, default 0-120 ps, 0.12-1 ns, > 1 ns
@@ -72,7 +86,7 @@ def make_report(results, cfg, steps=FIG_STEPS):
     _depict.BOND_LW = float(_ncfg_.get("bond_lw_pt", 0.9))
     _depict.ATOM_LABEL_WEIGHT = "bold" if _ncfg_.get("atom_label_bold", True) else "normal"
     _style.STAGE_LINES[:] = ([float(x) for x in (cfg.get("reaction_stages_ps") or [])[1:] if x is not None
-                              and float(x) > 0] if cfg.get("stage_lines", True) else [])     # v6.16
+                              and float(x) > 0] if cfg.get("stage_lines", False) else [])    # v6.25: off
     seen_, uniq_ = set(), []
     for r in results:                                   # one result per case path, whatever the caller passed
         key_ = (r["group"], r["name"], os.path.normpath(str(r.get("root", ""))))
@@ -82,6 +96,8 @@ def make_report(results, cfg, steps=FIG_STEPS):
         seen_.add(key_)
         uniq_.append(r)
     results = uniq_
+    from .clock import register as _register_clock     # v6.25: MD + kMC clock of every case (time stamps)
+    _register_clock(results)
     from .energy_align import align_energies             # one energy basis for all cases (D3 removed from MD+kMC)
     align_energies(results, cfg)
     from .plots.fig_energy_align import figure_energy_alignment
@@ -108,10 +124,11 @@ def make_report(results, cfg, steps=FIG_STEPS):
             f, k = r["frames"], r["kmc"]
             rows.append([g, r["name"], len(r["md_files"]), len(f.get("t", [])),
                          round(float(f["t"][-1]), 1) if len(f.get("t", [])) else 0,
+                         round(ck1(r["name"], f["t"][-1]), 1) if len(f.get("t", [])) else 0,
                          len(r["events"]), len(k["kmc_events"]), len(k["channels"]),
                          "yes" if r.get("transport") else "no", round(r.get("wall_s", 0))])
     _write_csv(os.path.join(out, "cases_overview.csv"),
-               ["group", "case", "n_md_files", "n_frames", "md_time_ps", "n_reaction_events",
+               ["group", "case", "n_md_files", "n_frames", "md_time_ps", "md_kmc_time_ps", "n_reaction_events",
                 "n_kmc_events", "n_neb_channels", "transport_traj", "analysis_wall_s"], rows)
 
     # ---- 2. source data (every number of every figure)
@@ -160,7 +177,7 @@ def make_report(results, cfg, steps=FIG_STEPS):
             print("[requested species] NOT FOUND in the trajectories: " + ", ".join(miss))
     if "network" in steps:
         cfg = {**cfg, "_stage_edges": _stage_edges(results, cfg)}
-        print("[network] reaction stages (ps): " + ", ".join(
+        print("[network] reaction stages (MD + kMC ps): " + ", ".join(
             f"{i + 1}: {a:.0f}-{b:.0f}" for i, (a, b) in enumerate(zip(cfg["_stage_edges"][:-1], cfg["_stage_edges"][1:]))))
         f3_ = dict((cfg.get("network") or {}).get("fig3_all") or {})      # v6.16: settings of Fig3_network_all only
         n3_ = {**(cfg.get("network") or {}), **{k: v for k, v in f3_.items() if k != "hide_ids"}}

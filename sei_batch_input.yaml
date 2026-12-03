@@ -216,5 +216,11 @@ species_ids:
   prefix: "ID-"                 # ID-001, ID-002 ...; "" gives 1, 2, ...
   pad: 3
   order: class_first_seen       # class_first_seen | first_seen | class | abundance
-# v6.14: reaction stages: I 0-120 ps, II 120 ps - 1 ns, III > 1 ns (null = end of the longest run)
+  lock_file: species_ids_lock.csv   # v6.25: its old_id column is binding; YAML old IDs (O55, I7 ...) are resolved
+                                    # through it first (see source_data/yaml_id_resolution.csv)
+  compact: true                 # v6.25: species missing in this run are listed in species_missing_vs_lock.csv and
+                                # retired; the species of this run are renumbered ID-001 .. ID-N in lock order
+                                # (old lock kept as species_ids_lock_before_compact.csv)
+# v6.14: reaction stages in MD time (null = end of the longest run); v6.25: mapped to the MD + kMC clock for the
+# network colours, no stage lines in the figures (stage_lines: true draws them again)
 reaction_stages_ps: [0, 120, 1500, null]

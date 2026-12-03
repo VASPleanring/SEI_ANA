@@ -24,6 +24,7 @@ import numpy as np
 from matplotlib.patches import FancyArrowPatch, PathPatch, Rectangle
 from matplotlib.path import Path
 
+from ..clock import ck1
 from .depict import BOND_IN, display_depiction, draw_mol, label_tex
 from .fig_network import _select, aggregate, top_products
 from .style import COLORS, save_figure, set_style
@@ -59,7 +60,7 @@ def selection(results, reg, cfg):
             if ev.get("exclude", False):
                 continue
             for k in set(ev["P"]) - set(ev["R"]):
-                ft[k].append(float(ev["t"]))
+                ft[k].append(ck1(r["name"], ev["t"]))
     t_form = {k: float(np.median(v)) for k, v in ft.items()}
     return {"nodes": list(nodes), "edges": dict(edges), "prec": prec, "roots": prec | initial, "info": info,
             "products": {k for k, _f, _n in prods}, "forced": keys, "t_form": t_form, "ncfg": ncfg}

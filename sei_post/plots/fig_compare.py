@@ -18,6 +18,7 @@ from collections import Counter
 import matplotlib.pyplot as plt
 import numpy as np
 
+from ..clock import ck, ck1, fwd, inv
 from ..io import case_mode
 from .fig_ensemble import _mean_band
 from .style import glab, save_figure, set_style, style_axes
@@ -54,11 +55,12 @@ def _series(rs, key):
     cur = []
     for r in rs:
         fr = r["frames"]
-        t = np.asarray(fr["t"], float)
+        t = ck(r["name"], np.asarray(fr["t"], float))   # v6.25: MD + kMC clock
         if key == "inorganic":
             y = sum(np.asarray(fr[k], float) for k in ("inner_inorg", "middle_inorg", "outer_inorg") if k in fr)
         elif key == "events":
-            te = np.sort([ev["t"] for ev in r["events"] if not ev.get("reversal") and not ev.get("exclude")])
+            te = np.sort([ck1(r["name"], ev["t"]) for ev in r["events"]
+                          if not ev.get("reversal") and not ev.get("exclude")])
             y = np.searchsorted(te, t, side="right").astype(float)
         else:
             y = np.asarray(fr[key], float)
@@ -86,8 +88,8 @@ def figure_compare(results, reg, cfg, out):
     fig, ax = plt.subplots(len(pairs), 4, figsize=(183 * MM, (14 + 46 * len(pairs)) * MM), squeeze=False)
     rows = []
     for i, (gk, gm) in enumerate(pairs):
-        tmax = max(float(np.max(r["frames"]["t"])) for g in (gk, gm) for r in by[g])
-        grid = np.linspace(0, tmax, 80)
+        tmax = max(float(np.max(ck(r["name"], r["frames"]["t"]))) for g in (gk, gm) for r in by[g])
+        grid = inv(np.linspace(0, fwd(tmax), 80))
         for j, (key, lab) in enumerate((("z_top", "SEI top z$_{top}$ (\u00c5)"),
                                         ("inorganic", "atoms in inorganic products"),
                                         ("events", "cumulative reaction events"))):
@@ -130,7 +132,7 @@ def figure_compare(results, reg, cfg, out):
         for g, m in ((gk, "MD+kMC"), (gm, "MD")):
             for r in by[g]:
                 fr = r["frames"]
-                t = float(np.max(fr["t"]))
+                t = float(np.max(ck(r["name"], fr["t"])))
                 n_ev = sum(1 for ev in r["events"] if not ev.get("reversal") and not ev.get("exclude"))
                 inorg = sum(float(np.asarray(fr[k])[-1]) for k in ("inner_inorg", "middle_inorg", "outer_inorg") if k in fr)
                 rows.append([g, m, r["name"], round(t, 1), round(float(np.asarray(fr["z_top"])[-1]), 2), inorg, n_ev,

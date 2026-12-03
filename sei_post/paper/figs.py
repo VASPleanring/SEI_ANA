@@ -27,6 +27,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
+from ..clock import fwd
 from ..plots.style import MM, glab, group_color, save_figure, set_style
 from .analysis import PATH_ACYL, PATH_ALKYL
 from .snapshots import CATS
@@ -146,6 +147,8 @@ def panel_3a(axs, S, ctx):
     top = [float(r.z_sei_outer_abs_A) for r in sn.itertuples()]
     zlo, zhi = min(fr) - 7, max(top) + 9
     phi_c = float(ctx["pc"]["sei_phi"])
+    for a_ in axs[2 * len(sn):]:                         # fewer snapshots than panels: hide the rest
+        a_.set_visible(False)
     for k, r in enumerate(sn.itertuples()):
         if 2 * k + 1 >= len(axs):
             break
@@ -223,15 +226,18 @@ def _fmt_clock(v, _p=None):
 
 
 def _clock_axis(ax, S, ctx, ylabel=None):
-    """Accumulated MD + kMC clock (log); x range = range of the drawn data."""
+    """MD + kMC time on u = log10(1 + t / 1 ps): starts at t = 0, ticks 0, 10^n ps."""
     c = S("p3_clock_series.csv")
     if len(c):
-        lo, hi = float(c["log10_t"].min()), float(c["log10_t"].max())
-        ax.set_xlim(lo, hi + 0.02 * (hi - lo))
-        ax.xaxis.set_major_locator(plt.MultipleLocator(max(1.0, float(np.ceil((hi - lo) / 5.0)))))
+        hi = float(c["u_clock"].max())
+        ax.set_xlim(0.0, hi * 1.01)
+        top = int(np.floor(hi))
+        step = max(1, int(np.ceil(top / 5)))
+        ex = list(range(1 if top >= 3 else 0, top + 1, step))       # 10^0 sits too close to 0 on long axes
+        ax.set_xticks([0.0] + [float(fwd(10.0 ** e)) for e in ex])
+        ax.set_xticklabels(["0"] + [f"$10^{{{e}}}$" for e in ex])
         ax.xaxis.set_minor_locator(plt.NullLocator())
-        ax.xaxis.set_major_formatter(plt.FuncFormatter(_fmt_clock))
-    ax.set_xlabel("MD + kMC clock", fontsize=FS["lab"])
+    ax.set_xlabel("MD + kMC time (ps)", fontsize=FS["lab"])
     if ylabel:
         ax.set_ylabel(ylabel, fontsize=FS["lab"])
 
@@ -240,7 +246,7 @@ def _clock_band(ax, S, ctx, quantity, ls="-", alpha=0.18):
     c = S("p3_clock_series.csv")
     d = c[c["quantity"] == quantity] if len(c) else c
     for i, g in enumerate(ctx["groups"]):
-        _band(ax, d[d["group"] == g], "log10_t", group_color(g, i), ls=ls, alpha=alpha, label=glab(g))
+        _band(ax, d[d["group"] == g], "u_clock", group_color(g, i), ls=ls, alpha=alpha, label=glab(g))
     return len(d)
 
 

@@ -25,3 +25,7 @@ source_data/
 *.zip
 cache*/
 *.extxyz
+
+# tests
+pipeline_test/
+selftest_data/

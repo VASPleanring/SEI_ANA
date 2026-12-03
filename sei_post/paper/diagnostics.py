@@ -164,9 +164,9 @@ def run_diagnostics(results, tracks, D, pc, c3, out, figdir=None):
                              f"{x.t_clock_end_ps / 1e3:.4g} ns"))
         for g, d in th.groupby("group", sort=False):
             tail = d[d["in_cut_tail"]]
-            cut = d["log10_t_cut"].iloc[0]
+            cut = d["t_clock_cut_ps"].iloc[0]
             rows.append(_row(f"clock_tail[{g}]", "OK" if not len(tail) else "WARN",
-                             f"group curves end at clock {10 ** cut / 1e3:.4g} ns (fewer trajectories after)"
+                             f"group curves end at MD + kMC time {cut / 1e3:.4g} ns (fewer trajectories after)"
                              + ("; continued alone (cut): " + ", ".join(
                                  f"{a} (to {b / 1e3:.4g} ns)" for a, b in zip(tail["case"], tail["t_clock_end_ps"]))
                                 if len(tail) else "")))
@@ -278,9 +278,9 @@ def _figure(S, ZS, ec, D, out):
         cols = {}
         for (g, c), d in cv.groupby(["group", "case"], sort=False):
             cols.setdefault(g, f"C{len(cols)}")
-            a.plot(d["log10_t"], d["z_sei_A"], lw=0.5, color=cols[g], label=g if g not in a.get_legend_handles_labels()[1]
+            a.plot(d["u_clock"], d["z_sei_A"], lw=0.5, color=cols[g], label=g if g not in a.get_legend_handles_labels()[1]
                    else None)
-        a.set_xlabel("log10 MD + kMC clock (ps)", fontsize=6)
+        a.set_xlabel("log10(1 + MD + kMC time / ps)", fontsize=6)
         a.set_ylabel("z_sei (A), every trajectory", fontsize=6)
         a.legend(fontsize=4.5, frameon=False)
     for a in ax:

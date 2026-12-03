@@ -39,6 +39,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, PathPatch, Polygon
 from matplotlib.path import Path
 
+from ..clock import ck1
 from .depict import BOND_IN, display_depiction, draw_mol, label_tex, mol_extent
 from .style import COLORS, glab, save_figure, set_style
 
@@ -81,7 +82,7 @@ def main_times(results):
             if ev.get("exclude", False):
                 continue
             for ka, kb, _n in ev["tr"]:
-                ts[(ka, kb)].append(float(ev["t"]))
+                ts[(ka, kb)].append(ck1(r["name"], ev["t"]))
     return {e: float(np.median(v)) for e, v in ts.items()}
 
 
@@ -93,7 +94,7 @@ def first_times(results):
         for ev in r["events"]:
             if ev.get("exclude", False):
                 continue
-            t = float(ev["t"])
+            t = ck1(r["name"], ev["t"])                   # v6.25: MD + kMC clock
             for ka, kb, _n in ev["tr"]:
                 k = (ka, kb)
                 if t < first.get(k, np.inf):

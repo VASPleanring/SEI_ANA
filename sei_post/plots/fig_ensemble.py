@@ -2,8 +2,8 @@
 trajectory tables. Groups are the electrolyte ensembles of the YAML file; error bars / bands are
 SEM over independent cases (n in the legend).
 
-Fig06  SEI growth: top height, density profile, inorganic share per layer, reaction branching
-Fig07  final spatial position of the main species (per ensemble)
+Fig06  SEI growth on the MD + kMC clock, inorganic share per layer, final position of the main species (v6.25:
+       former Fig06 a, c and Fig07); Fig06S density profile and reaction branching (former Fig06 b, d)
 Fig08  layer-resolved inorganic / organic share vs MD time
 Fig09  Li+ transport: MSD, D per activity tier and per layer, tier composition, transport modes
 Fig10  Li+ coordination: survival functions, residence times by partner, tier by partner
@@ -16,6 +16,7 @@ from __future__ import annotations
 import numpy as np
 from matplotlib.patches import Patch
 
+from ..clock import fwd, inv
 from .common import (CAT_COL, CAT_SHORT, FAMILY_COL, GROUP_ORDER, LAYER_COL, LAYER_LABEL, LAYERS,
                      TIER_COL, TIER_LABEL, TIER_POP, Source, box_points, final_window, no_data,
                      quiet, sp_label)
@@ -77,13 +78,19 @@ def _nan_gauss(y, sigma):
     return out
 
 
-def _mean_band(curves, grid, sigma=1.0):
+def _mean_band(curves, grid, sigma=1.0, time=False, min_frac=0.0):
     """Mean and SD over the cases on a common grid, Gaussian-smoothed. A case contributes only inside
-    its own range (no constant extrapolation beyond the end of a trajectory)."""
+    its own range (no constant extrapolation beyond the end of a trajectory). time=True (v6.25, MD + kMC clock):
+    a case is held constant across a kMC jump instead of interpolated, and the mean is drawn only where at least
+    max(2, min_frac x cases) cases cover the time (single long cases are not a group statistic)."""
+    from ..clock import hold_interp
     rows = []
     for x, y in curves:
         ok = np.isfinite(x) & np.isfinite(y)
         if ok.sum() < 2:
+            continue
+        if time:
+            rows.append(hold_interp(x[ok], y[ok], grid))
             continue
         xs, ys = x[ok], y[ok]
         order = np.argsort(xs)
@@ -96,10 +103,13 @@ def _mean_band(curves, grid, sigma=1.0):
         return None
     Y = np.vstack(rows)
     n = np.isfinite(Y).sum(0)
+    need = max(2, int(np.ceil(min_frac * len(rows)))) if time else 1   # one case is no group statistic
     with np.errstate(invalid="ignore"):
-        mean = np.where(n > 0, np.nanmean(Y, 0), np.nan)
+        mean = np.where(n >= need, np.nanmean(Y, 0), np.nan)
         sd = np.where(n > 1, np.nanstd(Y, 0, ddof=1), np.nan)
-    return _nan_gauss(mean, sigma), _nan_gauss(sd, sigma), n, Y
+    ms = _nan_gauss(mean, sigma)
+    ms[~np.isfinite(mean)] = np.nan
+    return ms, _nan_gauss(sd, sigma), n, Y
 
 
 def _thickness(f):
@@ -119,65 +129,134 @@ def _thickness(f):
 SIG_A, SIG_B = 0.8, 4.0     # smoothing window (Gaussian sigma, grid steps): Fig06a time (smaller), Fig06b height
 
 
+# ================================================================== Fig06 (v6.25): growth + species position
+MIN_CASE_FRAC = 0.5          # time curves: drawn where >= half of the cases (and >= 2) cover the time
+
+
+def _thickness_panel(a, lay, groups):
+    tmax = float(lay["t_ps"].max())
+    grid = inv(np.linspace(0.0, fwd(tmax), 160))          # equal steps on the MD + kMC clock axis
+    for i, g in enumerate(groups):
+        curves = [_thickness(f.sort_values("t_ps")) for _, f in lay[lay["group"] == g].groupby("case")]
+        res = _mean_band(curves, grid, sigma=SIG_A * 2, time=True, min_frac=MIN_CASE_FRAC)
+        if res is None:
+            continue
+        m, s, _cnt, _Y = res
+        m, s = m.copy(), s.copy()
+        m[0], s[0] = 0.0, 0.0                             # thickness starts at 0 at t = 0
+        col = _gcol(g, i)
+        ok = np.isfinite(m)
+        a.plot(grid[ok], m[ok], color=col, lw=1.1, label=glab(g))
+        a.fill_between(grid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.18, lw=0)
+    a.set_xlabel("MD time (ps)")                          # converted to the MD + kMC clock axis on saving
+    a.set_ylabel("SEI thickness (\u00c5)")
+    a.set_ylim(bottom=0)
+    a.set_xlim(0, tmax)
+
+
+def _inorganic_share_panel(c, lay, groups):
+    n = len(groups)
+    pos_base = np.arange(4)
+    for i, g in enumerate(groups):
+        per_case = []
+        for _c, f in final_window(lay[lay["group"] == g], window_ps=_FINAL_PS["v"]).groupby("case"):
+            row = []
+            for L in LAYERS:
+                ii, oo = f[f"{L}_inorg"].mean(), f[f"{L}_org"].mean()
+                row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
+            ii = sum(f[f"{L}_inorg"].mean() for L in LAYERS)
+            oo = sum(f[f"{L}_org"].mean() for L in LAYERS)
+            row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
+            per_case.append(row)
+        data = [np.asarray([r[k] for r in per_case], float) for k in range(4)]
+        box_points(c, data, pos_base + _off(i, n), _gcol(g, i), width=0.16, label=glab(g))
+    c.set_xticks(pos_base)
+    c.set_xticklabels(["Inner", "Middle", "Outer", "Whole SEI"])
+    c.set_ylabel(f"Inorganic atom share, last {_FINAL_PS['v']:.0f} ps (%)")
+    c.set_ylim(-3, 103)
+
+
+def _position_panel(ax, ff, g, top_n=14):
+    sub = ff[ff["group"] == g]
+    if sub.empty:
+        no_data(ax, "no cases")
+        return
+    sei = sub[sub["class"] != "precursor"]
+    tot = sei.groupby("species_id")["n_atoms"].sum().sort_values(ascending=False)
+    top = list(tot.index[:top_n])
+    med = sei[sei["species_id"].isin(top)].groupby("species_id")["z_A"].median().sort_values()
+    order = list(med.index)
+    zt = float(sub["z_top_A"].median())
+    if np.isfinite(zt):
+        for k, L in enumerate(("inner", "middle", "outer")):
+            ax.axvspan(k * zt / 3, (k + 1) * zt / 3, color=LAYER_COL[L], alpha=0.1, lw=0)
+    for y, sid in enumerate(order):
+        s_ = sei[sei["species_id"] == sid]
+        col = COLORS["class"].get(s_["class"].iloc[0], "#777777")
+        box_points(ax, [s_["z_A"].to_numpy(float)], [y], col, width=0.6, vert=False)
+    ax.set_yticks(range(len(order)))
+    ax.set_ylim(-0.7, len(order) - 0.3)
+    labs = [sp_label(s_, *sei[sei["species_id"] == s_][["formula", "charge"]].iloc[0]) for s_ in order]
+    ax.set_yticklabels(labs, fontsize=FONT["annot"] - 0.5)
+    ax.set_xlabel("Fragment centre height (\u00c5)")
+    ax.set_xlim(-2, max(float(sei["z_A"].max()) + 1, zt + 1 if np.isfinite(zt) else 1))
+    ax.set_title(f"{glab(g)} (n = {sub['case'].nunique()} cases)", fontsize=FONT["label"], loc="left")
+    handles = [Patch(color=COLORS["class"][c], label=c) for c in ("organic", "inorganic", "intermediate", "gas")
+               if c in set(sei["class"])]
+    ax.legend(handles=handles, fontsize=FONT["annot"] - 0.5, frameon=False, loc="lower right")
+
+
 def fig06(src, out, groups):
-    lay = src("layers_timeseries.csv")
+    """Fig06_ensemble_sei_growth (v6.25): a SEI thickness on the MD + kMC clock, b inorganic share per layer
+    (final window), c-f final position of the main species, one panel per electrolyte (formerly Fig07)."""
+    import matplotlib.pyplot as plt
+    from .style import MM
+    lay, ff = src("layers_timeseries.csv"), src("final_fragments.csv")
+    G4 = groups[:4]
+    fig = plt.figure(figsize=(183 * MM, 225 * MM))
+    gs = fig.add_gridspec(3, 2, height_ratios=[0.85, 1.25, 1.25], hspace=0.42, wspace=0.62,
+                          top=0.95, bottom=0.05, left=0.10, right=0.98)
+    a, b = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
+    if lay.empty:
+        no_data(a, "no layer data")
+        no_data(b, "no layer data")
+    else:
+        _thickness_panel(a, lay, groups)
+        _inorganic_share_panel(b, lay, groups)
+    pos = [fig.add_subplot(gs[1 + k // 2, k % 2]) for k in range(4)]
+    for k, ax in enumerate(pos):
+        if k >= len(G4):
+            ax.set_visible(False)
+        elif ff.empty:
+            no_data(ax, "no final frames")
+        else:
+            _position_panel(ax, ff, G4[k])
+    for p, l in zip([a, b] + pos[:len(G4)], "abcdef"):
+        panel_label(p, l)
+    h_, l_ = a.get_legend_handles_labels()
+    if h_:
+        fig.legend(h_, l_, loc="upper center", ncol=len(h_), frameon=False, fontsize=FONT["legend"],
+                   bbox_to_anchor=(0.5, 0.995))
+    save_figure(fig, out, "Fig06_ensemble_sei_growth",
+                ["a: SEI thickness z_top on the MD + kMC clock (MD time + kMC waiting times); every case from (0, 0), "
+                 "held constant across kMC waiting times; mean +- SD over the cases where at least half of the cases "
+                 "(and >= 2) cover the time, Gaussian-smoothed on the clock axis.",
+                 "b: final window; inorganic share = mean inorganic atoms / mean SEI-product atoms per layer; boxes = "
+                 "cases.",
+                 "c-f: final frame of every case of the electrolyte, pooled; boxes: median and quartiles of the heights "
+                 "of each fragment (14 most abundant non-precursor species); shaded: SEI thirds of the median z_top."])
+
+
+def fig06s(src, out, groups):
+    """Fig06S_ensemble_density_branching: the former Fig06 b (density profile) and d (event branching)."""
+    import matplotlib.pyplot as plt
+    from .style import MM
     pfin = src("profiles_final.csv")
     ev = src("events.csv")
     if "reversal" in ev.columns and len(ev):
-        ev = ev[ev["reversal"].astype(str).str.lower() != "true"]   # flicker pairs are not reactions
-    fig, axes = figure("double", 2, 2, row_height_in=2.45)
-    a, b, c, d = axes[0, 0], axes[0, 1], axes[1, 0], axes[1, 1]
+        ev = ev[ev["reversal"].astype(str).str.lower() != "true"]
+    fig, (b, d) = plt.subplots(1, 2, figsize=(183 * MM, 70 * MM), layout="constrained")
     n = len(groups)
-    if lay.empty:
-        for p in (a, c):
-            no_data(p, "no layer data")
-    else:
-        tmax = float(lay["t_ps"].max())
-        grid = np.linspace(0.0, tmax, 80)
-        for i, g in enumerate(groups):
-            curves = []
-            for _, f in lay[lay["group"] == g].groupby("case"):
-                f = f.sort_values("t_ps")
-                curves.append(_thickness(f))
-            res = _mean_band(curves, grid, sigma=SIG_A)
-            if res is None:
-                continue
-            m, s, cnt, Y = res
-            m, s = m.copy(), s.copy()
-            m[0], s[0] = 0.0, 0.0                         # thickness starts at 0 by definition
-            col = _gcol(g, i)
-            ok = np.isfinite(m)                           # main line + smoothed band only
-            a.plot(grid[ok], m[ok], color=col, lw=1.1, label=f"{glab(g)} (n={len(curves)})")
-            a.fill_between(grid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.18, lw=0)
-        a.set_xlabel("MD time (ps)")
-        a.set_ylabel("SEI thickness (Å)")
-        a.set_ylim(bottom=0)
-        a.set_xlim(0, tmax)                               # time axis starts at 0
-        a.margins(x=0)
-        _legend(a, loc="upper left")
-        fw_rows = []
-        for i, g in enumerate(groups):
-            per_case = []
-            for cname, f in final_window(lay[lay["group"] == g], window_ps=_FINAL_PS["v"]).groupby("case"):
-                row = []
-                for L in LAYERS:
-                    ii, oo = f[f"{L}_inorg"].mean(), f[f"{L}_org"].mean()
-                    row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-                ii = sum(f[f"{L}_inorg"].mean() for L in LAYERS)
-                oo = sum(f[f"{L}_org"].mean() for L in LAYERS)
-                row.append(100 * ii / (ii + oo) if ii + oo > 0 else np.nan)
-                per_case.append(row)
-            fw_rows.append(per_case)
-        pos_base = np.arange(4)
-        for i, g in enumerate(groups):
-            data = [np.asarray([r[k] for r in fw_rows[i]], float) for k in range(4)]
-            box_points(c, data, pos_base + _off(i, n), _gcol(g, i), width=0.16,
-                       label=f"{glab(g)} (n={len(fw_rows[i])})")
-        c.set_xticks(pos_base)
-        c.set_xticklabels(["Inner", "Middle", "Outer", "Whole SEI"])
-        c.set_ylabel(f"Inorganic atom share, last {_FINAL_PS['v']:.0f} ps (%)")
-        c.set_ylim(-3, 103)
-        _legend(c, loc="lower left")
     if pfin.empty:
         no_data(b, "no final profiles")
     else:
@@ -189,99 +268,36 @@ def fig06(src, out, groups):
             res = _mean_band(curves, zgrid, sigma=SIG_B)
             if res is None:
                 continue
-            m, s, cnt, _ = res
-            col = _gcol(g, i)
+            m, s_, _c, _ = res
             ok = np.isfinite(m)
-            b.plot(m[ok], zgrid[ok], color=col, lw=0.9, label=f"{glab(g)} (n={len(curves)})")
+            b.plot(m[ok], zgrid[ok], color=_gcol(g, i), lw=0.9, label=glab(g))
             if len(curves) > 1:
-                b.fill_betweenx(zgrid[ok], (m - s)[ok], (m + s)[ok], color=col, alpha=0.2, lw=0)
+                b.fill_betweenx(zgrid[ok], (m - s_)[ok], (m + s_)[ok], color=_gcol(g, i), alpha=0.2, lw=0)
         b.set_xlabel("Total mass density (g cm$^{-3}$)")
-        b.set_ylabel("Height above Li surface (Å)")
+        b.set_ylabel("Height above Li surface (\u00c5)")
         b.set_ylim(bottom=-3)
         _legend(b, loc="upper right")
     if ev.empty:
         no_data(d, "no reaction events")
     else:
         cats = [k for k in CAT_COL if k in set(ev["category"]) and k not in CATS_HIDE]
-        share = []
-        for g in groups:
-            vals = {}
-            for cname, f in ev[ev["group"] == g].groupby("case"):
-                tot = len(f)
-                for k in cats:
-                    vals.setdefault(k, []).append(100 * (f["category"] == k).sum() / tot if tot else np.nan)
-            share.append(vals)
         x0 = np.arange(len(cats))
         for i, g in enumerate(groups):
-            data = [np.asarray(share[i].get(k, []), float) for k in cats]
-            box_points(d, data, x0 + _off(i, n), _gcol(g, i), width=0.16,
-                       label=f"{glab(g)}")
+            vals = {}
+            for _c, f in ev[ev["group"] == g].groupby("case"):
+                for k in cats:
+                    vals.setdefault(k, []).append(100 * (f["category"] == k).sum() / len(f) if len(f) else np.nan)
+            box_points(d, [np.asarray(vals.get(k, []), float) for k in cats], x0 + _off(i, n), _gcol(g, i),
+                       width=0.16, label=glab(g))
         d.set_xticks(x0)
         d.set_xticklabels([CAT_SHORT.get(k, k) for k in cats], rotation=30, ha="right")
         d.set_ylabel("Branching of elementary events (%)")
-        _legend(d, loc="upper right")
-    for p, l in zip((a, b, c, d), "abcd"):
+    for p, l in zip((b, d), "ab"):
         panel_label(p, l)
-    save_figure(fig, out, "Fig06_ensemble_sei_growth",
-                ["Error bars / bands: SEM over independent cases.",
-                 "a: z_top per case (thin lines) and the ensemble mean ± SD on a common time grid; the mean and SD "
-                 "are smoothed with a Gaussian window (sigma = 0.8 grid steps in a, 4 in b; mean line and band only). "
-                 "a: z_top series with every case starting at (0, 0). A case "
-                 "contributes only inside its own time range.",
-                 "b: total mass density, per case interpolated on a common height grid; mean ± SD smoothed with the "
-                 "same kernel.",
-                 "c: final window; inorganic share = mean inorganic atoms / mean SEI-product atoms per layer.",
-                 "d: categories are rule-based (export.event_category); reversed A->B->A pairs (flicker) are excluded; counts per case normalised to its "
-                 "own number of elementary events."])
-
-
-# ================================================================== Fig07
-def fig07(src, out, groups):
-    ff = src("final_fragments.csv")
-    fig, axes = figure("double", 2, 2, row_height_in=3.4)
-    flat = list(axes.ravel())
-    if ff.empty:
-        no_data(flat[0], "no final frames")
-        save_figure(fig, out, "Fig07_ensemble_species_position", ["no final frames"])
-        return
-    for i, g in enumerate(groups[:4]):
-        ax = flat[i]
-        sub = ff[ff["group"] == g]
-        if sub.empty:
-            no_data(ax, "no cases")
-            continue
-        sei = sub[sub["class"] != "precursor"]
-        tot = sei.groupby("species_id")["n_atoms"].sum().sort_values(ascending=False)
-        top = list(tot.index[:14])
-        med = sei[sei["species_id"].isin(top)].groupby("species_id")["z_A"].median().sort_values()
-        order = list(med.index)
-        zt = float(sub["z_top_A"].median())
-        if np.isfinite(zt):
-            ax.axvspan(0, zt / 3, color=LAYER_COL["inner"], alpha=0.1, lw=0)
-            ax.axvspan(zt / 3, 2 * zt / 3, color=LAYER_COL["middle"], alpha=0.1, lw=0)
-            ax.axvspan(2 * zt / 3, zt, color=LAYER_COL["outer"], alpha=0.1, lw=0)
-        for y, sid in enumerate(order):
-            s = sei[sei["species_id"] == sid]
-            col = COLORS["class"].get(s["class"].iloc[0], "#777777")
-            box_points(ax, [s["z_A"].to_numpy(float)], [y], col, width=0.6, vert=False)
-        ax.set_yticks(range(len(order)))
-        ax.set_ylim(-0.7, len(order) - 0.3)
-        labs = [sp_label(s, *sei[sei["species_id"] == s][["formula", "charge"]].iloc[0]) for s in order]
-        ax.set_yticklabels(labs, fontsize=FONT["annot"] - 0.5)
-        ax.set_xlabel("Fragment centre height (Å)")
-        ax.set_xlim(-2, max(float(sei["z_A"].max()) + 1, zt + 1 if np.isfinite(zt) else 1))
-        ax.set_title(f"{glab(g)} (n={sub['case'].nunique()} cases)", fontsize=FONT["label"], loc="left")
-        handles = [Patch(color=COLORS["class"][c], label=c) for c in ("organic", "inorganic", "intermediate", "gas")
-                   if c in set(sei["class"])]
-        ax.legend(handles=handles, fontsize=FONT["annot"] - 0.5, frameon=False, loc="lower right")
-    for ax in flat[len(groups[:4]):]:
-        ax.set_visible(False)
-    for p, l in zip(flat, "abcd"):
-        panel_label(p, l)
-    save_figure(fig, out, "Fig07_ensemble_species_position",
-                ["Final frame of every case of the ensemble, pooled. Boxes: median and quartiles of the heights "
-                 "of each fragment; dots: fragments of all cases.",
-                 "Shaded bands: SEI layers (thirds of the median z_top of the ensemble)."])
+    save_figure(fig, out, "Fig06S_ensemble_density_branching",
+                ["a: total mass density of the final window, mean +- SD over the cases (Gaussian-smoothed).",
+                 "b: categories are rule-based (export.event_category); reversed A->B->A pairs (flicker) are excluded; "
+                 "counts per case normalised to its own number of elementary events."])
 
 
 # ================================================================== Fig08
@@ -303,7 +319,7 @@ def fig08(src, out, groups):
                 with np.errstate(invalid="ignore", divide="ignore"):
                     y = np.where(ii + oo > 0, 100 * ii / (ii + oo), np.nan)
                 curves.append((f["t_ps"].to_numpy(float), y))
-            plot_group_curve(ax, curves, _gcol(g, i), g)
+            plot_group_curve(ax, curves, _gcol(g, i), g, clock=True)
         ax.set_title(f"{LAYER_LABEL[L]} SEI", fontsize=FONT["label"], loc="left")
         ax.set_xlabel("MD time (ps)")
         ax.set_ylim(-2, 128)
@@ -526,14 +542,14 @@ def fig11(src, out, groups, final_frac=0.15):
             for _, f in ef[ef["group"] == g].groupby("case"):
                 f = f.sort_values("t_mid")
                 curves.append((f["t_mid"].to_numpy(float), f["E_mean_eV"].to_numpy(float) - f["E_mean_eV"].iloc[0]))
-            plot_group_curve(a, curves, _gcol(g, i), g)
+            plot_group_curve(a, curves, _gcol(g, i), g, clock=True)
             if not mr.empty:
                 rc = []
                 for _, f in mr[mr["group"] == g].groupby("case"):
                     f = f.dropna(subset=["E_ref_eV", "time_md_ps"]).sort_values("time_md_ps")
                     if len(f):
                         rc.append((f["time_md_ps"].to_numpy(float), f["E_ref_eV"].to_numpy(float) - f["E_ref_eV"].iloc[0]))
-                plot_group_curve(a, rc, _gcol(g, i), f"{g}, $E_{{ref}}$", ls="--")
+                plot_group_curve(a, rc, _gcol(g, i), f"{g}, $E_{{ref}}$", ls="--", clock=True)
         a.axhline(0, color="#999999", lw=0.4)
         a.set_xlabel("MD time (ps)")
         a.set_ylabel("$\\Delta E$ relative to start (eV)")
@@ -609,7 +625,7 @@ def fig12(src, out, groups):
                          (c, "mixed F/O", "mixed F and O")):
         for i, g in enumerate(groups):
             plot_group_curve(p, _curves(obc, g, "t_mid_ps", "q6bar_mean", lambda d, cc=comp: d["composition"] == cc),
-                             _gcol(g, i), g)
+                             _gcol(g, i), g, clock=True)
         p.set_xlabel("MD time (ps)")
         p.set_ylabel(f"$\\bar q_6$ of {lab} polyhedra")
         if not p.get_lines():
@@ -622,7 +638,7 @@ def fig12(src, out, groups):
         no_data(d, "no order data")
     else:
         for i, g in enumerate(groups):
-            plot_group_curve(d, _curves(opf, g, "t_mid_ps", "frac_octahedral"), _gcol(g, i), g)
+            plot_group_curve(d, _curves(opf, g, "t_mid_ps", "frac_octahedral"), _gcol(g, i), g, clock=True)
         d.set_xlabel("MD time (ps)")
         d.set_ylabel("Octahedral fraction of Li polyhedra")
         d.set_ylim(-0.03, 1.03)
@@ -693,7 +709,11 @@ def draw(source, out, cfg=None):
 
     def fig06abc_(s_, o_, g_):
         return fig06abc(s_, o_, g_, cfg)
-    for fn in (fig06, fig06abc_, fig07, fig08, fig09, fig10, fig11, fig12, fig12b):
+    import glob
+    import os
+    for f_ in glob.glob(os.path.join(out, "Fig07_ensemble_species_position*")):   # v6.25: merged into Fig06
+        os.remove(f_)
+    for fn in (fig06, fig06s, fig06abc_, fig08, fig09, fig10, fig11, fig12, fig12b):
         try:
             fn(src, out, groups)
         except Exception as exc:

@@ -732,10 +732,11 @@ def _export(m, thr, lmodel, pmodel, oc, out):
 
     def w(name, head, rows, gz=False):
         op = gzip.open if gz else open
+        from .clock import clock_rows                    # v6.25: time stamps on the MD + kMC clock
         with op(os.path.join(src, name + (".gz" if gz else "")), "wt", newline="", encoding="utf-8") as fh:
             wr = csv.writer(fh)
             wr.writerow(head)
-            wr.writerows(rows)
+            wr.writerows(clock_rows(head, rows))
     w("order_shells.csv", ["group", "case", "t_ps", "stage", "anion", "layer", "n_anions", "n_cn4to8", "mean_cn",
                            "ordered_fraction"] + [f"frac_{g.split(' (')[0].replace(' ', '_')}" for g in SHELL_GROUPS] +
       ["mean_order_index_S", "frac_S_positive"], m["shell"])

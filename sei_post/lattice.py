@@ -548,10 +548,11 @@ def run_lattice(results, cfg, out):
                   f"bound to F/O {fe.get('frac_bound_F_O', float('nan')):.2f}")
 
     def w(name, head, rows):
+        from .clock import clock_rows                    # v6.25: time stamps on the MD + kMC clock
         with open(os.path.join(src, name), "w", newline="", encoding="utf-8") as fh:
             wr = csv.writer(fh)
             wr.writerow(head)
-            wr.writerows(rows)
+            wr.writerows(clock_rows(head, rows))
     w("lattice_frames.csv", ["group", "case"] + FCOLS + ["anode_crystal_retained"], F)
     w("lattice_profiles.csv", ["group", "case", "window", "z_A", "mobile_li_per_frame", "frac_crystalline",
                                "n_frames"], Pr)

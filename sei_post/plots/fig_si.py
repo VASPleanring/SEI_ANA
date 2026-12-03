@@ -119,7 +119,7 @@ def si_cn(src, out, groups, cut):
                 if curves and max(int(np.isfinite(y_).sum()) for _, y_ in curves) < 2:
                     _cn_points(ax, curves, group_color(g, i), g)      # v6.13: one CN value per case (pure MD)
                 else:
-                    plot_group_curve(ax, curves, group_color(g, i), g)
+                    plot_group_curve(ax, curves, group_color(g, i), g, clock=True)
             ax.set_ylim(0, ax.get_ylim()[1] * 1.6)
         r_c = _cut(cut, el)
         ax.set_title(f"{ELEMENT_LABEL[el]}  ($r_c$ = {r_c:.2f} Å)" if np.isfinite(r_c) else ELEMENT_LABEL[el],

@@ -21,6 +21,8 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from .clock import ck, ck1, clock_rows
+
 from .case_analysis import CLASSES, LI_STATES
 from .order import REF_NAMES, REFERENCES
 
@@ -198,7 +200,7 @@ def export_timeseries(cases, out, stride):
     rows = []
     for r in cases:
         fr = r["frames"]
-        t = frames_col(fr, "t")
+        t = ck(r["name"], frames_col(fr, "t"))          # v6.25: MD + kMC clock
         stage = frames_col(fr, "stage")
         cols = {
             "n_precursor": frames_col(fr, "atoms_precursor"),
@@ -355,9 +357,9 @@ def export_rdf_and_cn(cases, out, cfg, edges, member):
                 mask = rc <= cut
                 cn = f["rdf_h"][el][:, mask].sum(axis=1) / f["rdf_nli"][el]
                 cn_rows.append([r["group"], r["name"], el, int(i), t_mid, cut, cn.sum(), *cn])
-    _write(out, "cn_per_file.csv",
-           ["group", "case", "element", "window", "t_mid_ps", "r_c_A", "cn_total",
-            "cn_precursor", "cn_organic", "cn_inorganic", "cn_gas"], cn_rows)
+    _write(out, "cn_per_file.csv", ["group", "case", "element", "window", "t_mid_ps", "r_c_A", "cn_total",
+            "cn_precursor", "cn_organic", "cn_inorganic", "cn_gas"], clock_rows(["group", "case", "element", "window", "t_mid_ps", "r_c_A", "cn_total",
+            "cn_precursor", "cn_organic", "cn_inorganic", "cn_gas"], cn_rows))
 
 
 # ------------------------------------------------------------------ local order
@@ -384,9 +386,9 @@ def export_order(cases, out, cfg, edges):
             if f["t_end"] > t_last - cfg["final_window_ps"]:
                 pooled[r["group"]]["q4"].append(np.asarray(o["q4"], float))
                 pooled[r["group"]]["q6"].append(np.asarray(o["q6"], float))
-    _write(out, "order_per_file.csv",
-           ["group", "case", "window", "t_mid_ps", "n_polyhedra", "frac_octahedral",
-            "frac_tetrahedral", "q4bar_mean", "q6bar_mean"], rows)
+    _write(out, "order_per_file.csv", ["group", "case", "window", "t_mid_ps", "n_polyhedra", "frac_octahedral",
+            "frac_tetrahedral", "q4bar_mean", "q6bar_mean"], clock_rows(["group", "case", "window", "t_mid_ps", "n_polyhedra", "frac_octahedral",
+            "frac_tetrahedral", "q4bar_mean", "q6bar_mean"], rows))
 
     edges_q = np.linspace(0.0, 1.0, cfg["q_bins"] + 1)
     centres = 0.5 * (edges_q[1:] + edges_q[:-1])
@@ -437,7 +439,7 @@ def export_energy(cases, out, stride):
     rows = []
     for r in cases:
         fr = r["frames"]
-        t = frames_col(fr, "t")
+        t = ck(r["name"], frames_col(fr, "t"))
         e = frames_col(fr, "energy")
         st = frames_col(fr, "stage")
         for i in _strided(t.size, stride):
@@ -484,7 +486,7 @@ def export_network(cases, reg, out):
                     continue
                 for ka, kb, _n in ev["tr"]:
                     fwd[(ka, kb)] += 1
-                    first[(ka, kb)] = min(first.get((ka, kb), np.inf), float(ev["t"]))
+                    first[(ka, kb)] = min(first.get((ka, kb), np.inf), ck1(r["name"], ev["t"]))
                 where = "MD" if ev.get("kind") == "md" else "stage/round boundary"
                 key = (tuple(ev["R"]), tuple(ev["P"]), where)
                 eqs[key] += 1
@@ -607,7 +609,7 @@ def export_layers(cases, reg, out, stride):
     rows = []
     for r in cases:
         fr = r["frames"]
-        t = frames_col(fr, "t")
+        t = ck(r["name"], frames_col(fr, "t"))
         M = np.asarray(r["counts"], float)
         keys = r["count_keys"]
         cls = np.array([_info(reg, k)["class"] for k in keys])
@@ -636,7 +638,7 @@ def export_species_timeseries(cases, reg, out, stride, n_top=10):
         M = np.asarray(r["counts"], float)
         if M.size == 0:
             continue
-        t = frames_col(r["frames"], "t")
+        t = ck(r["name"], frames_col(r["frames"], "t"))
         keys = r["count_keys"]
         order = np.lexsort((-M.max(0), -M[-1]))
         pick = {"inorganic": [], "organic": []}
@@ -687,9 +689,9 @@ def export_profiles(cases, out, final_ps):
         for k, z in enumerate(zc):
             fin.append([r["group"], r["name"], z, *pm[:, k], pm[:, k].sum(), tg[0, k], tg[1, k],
                         ino[k] / vol * 1e3, org[k] / vol * 1e3, fi_[k], zt, len(sel)])
-    _write(out, "profiles_per_file.csv",
-           ["group", "case", "file", "stage", "round", "t_mid_ps", "z_A", "inorg_nm3", "org_nm3",
-            "precursor_nm3"], pf)
+    _write(out, "profiles_per_file.csv", ["group", "case", "file", "stage", "round", "t_mid_ps", "z_A", "inorg_nm3", "org_nm3",
+            "precursor_nm3"], clock_rows(["group", "case", "file", "stage", "round", "t_mid_ps", "z_A", "inorg_nm3", "org_nm3",
+            "precursor_nm3"], pf))
     _write(out, "profiles_final.csv",
            ["group", "case", "z_A", "rho_precursor", "rho_organic", "rho_inorganic", "rho_gas", "rho_li",
             "rho_total", "li_anode_nm3", "li_salt_nm3", "inorg_nm3", "org_nm3", "f_inorg", "z_top_A",
@@ -731,7 +733,7 @@ def export_events(cases, reg, out):
     rows = []
     for r in cases:
         for ev in r["events"]:
-            rows.append([r["group"], r["name"], ev["t"], ev["stage"], ev["round"], ev["kind"],
+            rows.append([r["group"], r["name"], ck1(r["name"], ev["t"]), ev["stage"], ev["round"], ev["kind"],
                          event_category(ev["R"], ev["P"], reg), ev["z_rel"], ev.get("n_li_ion", np.nan),
                          ev.get("n_li_metal", np.nan), ev.get("n_atoms", np.nan),
                          _ids(ev["R"], reg), _ids(ev["P"], reg), bool(ev.get("reversal", False))])
@@ -746,7 +748,7 @@ def export_solid_units(cases, out, stride):
         M = np.asarray(r["counts"], float)
         if M.size == 0:
             continue
-        t = frames_col(r["frames"], "t")
+        t = ck(r["name"], frames_col(r["frames"], "t"))
         fam = np.array([solid_family(k, r["species"][k]["cls"]) or "" for k in r["count_keys"]])
         for i in _strided(t.size, stride):
             c = [M[i, fam == f].sum() for f in SOLID_FAMILIES]
@@ -761,7 +763,7 @@ def export_energy_files(cases, reg, out):
     ef, mr, kr = [], [], []
     for r in cases:
         fr = r["frames"]
-        t, e = frames_col(fr, "t"), frames_col(fr, "energy")
+        t, e = ck(r["name"], frames_col(fr, "t")), frames_col(fr, "energy")
         st, rd = frames_col(fr, "stage"), frames_col(fr, "round")
         for (s, q) in sorted(set(zip(st.tolist(), rd.tolist()))):
             m = (st == s) & (rd == q) & np.isfinite(e)
@@ -771,7 +773,9 @@ def export_energy_files(cases, reg, out):
         k = r["kmc"]
         for x in k.get("md_rounds", []):
             mr.append([r["group"], r["name"], x.get("stage"), x.get("round"), x.get("trigger"),
-                       x.get("E_ref"), x.get("dE_relax"), x.get("time_md_ps"), x.get("quench_reliable")])
+                       x.get("E_ref"), x.get("dE_relax"),
+                       ck1(r["name"], x["time_md_ps"]) if x.get("time_md_ps") is not None else None,
+                       x.get("quench_reliable")])
         t_end = {}
         for s, tt in zip(st.tolist(), t.tolist()):
             t_end[int(s)] = max(t_end.get(int(s), -np.inf), tt)
@@ -848,4 +852,6 @@ def export_order_comp(cases, out, final_ps):
                                  np.mean(cls[m] == 1), int(f["t_end"] > t_last - final_ps)])
     _write(out, "order_by_composition.csv", ["group", "case", "t_mid_ps", "composition", "n_polyhedra",
                                              "q6bar_mean", "q4bar_mean", "frac_octahedral", "frac_tetrahedral",
-                                             "final_window"], rows)
+                                             "final_window"], clock_rows(["group", "case", "t_mid_ps", "composition", "n_polyhedra",
+                                             "q6bar_mean", "q4bar_mean", "frac_octahedral", "frac_tetrahedral",
+                                             "final_window"], rows))

@@ -39,7 +39,9 @@ def load_ids(output_dir):
     if not os.path.isfile(p):
         return {}
     with open(p, newline="", encoding="utf-8") as fh:
-        return {r["key"]: r["id"] for r in csv.DictReader(fh) if r.get("key")}
+        # v6.25: the charge of the registry (network.charge_overrides included, e.g. 'x-') is part of the label
+        return {r["key"]: r["id"] + (f"({r['charge']})" if str(r.get("charge") or "").strip() not in ("", "nan", "0")
+                                     else "") for r in csv.DictReader(fh) if r.get("key")}
 
 
 def _side(keys, ids):

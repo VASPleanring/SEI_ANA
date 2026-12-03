@@ -28,7 +28,7 @@ PAPER_DEFAULTS = {
     "coincide_ps": 0.2,
     "persist_sensitivity": [0.2, 0.5, 1.0, 2.0],
     # ------------------------------------------------------------ MD + kMC clock (clock.py, docs/TIME_CLOCK.md)
-    "clock_step": 0.02,            # grid step in log10(t / ps)
+    "clock_step": 0.02,            # grid step in u = log10(1 + t / ps)
     "clock_smooth": 0.05,          # Gaussian smoothing of the group mean, in decades
     "min_cases": 2,                # a group mean needs at least this many trajectories ...
     "min_case_frac": 0.5,          # ... and at least this fraction of the trajectories of the group
@@ -68,7 +68,7 @@ PAPER_DEFAULTS = {
     # ------------------------------------------------------------ outputs
     "snapshot_slab_A": 10.0,
     "snapshot_window_ps": 20.0,
-    "snapshot_group": "LiPF6",     # Fig 3a: representative trajectory of this electrolyte
+    "snapshot_group": "LiFSI",     # Fig 3a: representative trajectory of this electrolyte (v6.25: LiFSI)
     "snapshot_growth": [0.5, 0.9], # Fig 3a: frames where z_sei first reaches these fractions of its final value
     "logs": True,
     "diagnostics": True,

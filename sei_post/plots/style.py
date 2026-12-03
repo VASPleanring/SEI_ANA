@@ -214,13 +214,16 @@ def plot_mean_band(ax, x, Y, color, label=None, ls="-", band=True, raw=True, n_r
     return line
 
 
-def _bin_edges(lo, hi, n_bins, log_x):
+def _bin_edges(lo, hi, n_bins, log_x, clock=False):
+    if clock:                                           # v6.25: bins equal on the MD + kMC clock axis
+        from ..clock import fwd, inv
+        return inv(np.linspace(fwd(lo), fwd(hi), n_bins + 1))
     if log_x:
         return np.geomspace(lo, hi, n_bins + 1)
     return np.linspace(lo, hi, n_bins + 1)
 
 
-def binned_group_stats(curves, log_x=False, edges=None, n_bins=TIME_BINS):
+def binned_group_stats(curves, log_x=False, edges=None, n_bins=TIME_BINS, clock=False):
     """Group mean and SEM on shared bins.
 
     Each replicate contributes the mean of its own points inside a bin, so a short
@@ -244,7 +247,7 @@ def binned_group_stats(curves, log_x=False, edges=None, n_bins=TIME_BINS):
         hi = max(t.max() for t, _ in clean)
         if not hi > lo:
             return None
-        edges = _bin_edges(lo, hi, n_bins, log_x)
+        edges = _bin_edges(0.0 if clock else lo, hi, n_bins, log_x, clock)
     edges = np.asarray(edges, float)
     nb = edges.size - 1
     if log_x:
@@ -277,9 +280,10 @@ def binned_group_stats(curves, log_x=False, edges=None, n_bins=TIME_BINS):
 
 
 def plot_group_curve(ax, curves, color, label, ls="-", log_x=False, band=True, raw=True,
-                     edges=None):
-    """Group curve from replicate (t, y) pairs; legend shows the number of replicates."""
-    stats = binned_group_stats(curves, log_x=log_x, edges=edges)
+                     edges=None, clock=False):
+    """Group curve from replicate (t, y) pairs; legend shows the number of replicates. clock=True: time curves on
+    the MD + kMC clock (bins equal on the clock axis)."""
+    stats = binned_group_stats(curves, log_x=log_x, edges=edges, clock=clock)
     if stats is None:
         n_pts = sum(int(np.sum(np.isfinite(np.asarray(t, float)) & np.isfinite(np.asarray(y, float))))
                     for t, y in curves)
@@ -385,7 +389,9 @@ def tex_formula(formula: str, charge="") -> str:
         if z:
             q = "^{" + ("" if abs(z) == 1 else str(abs(z))) + ("-" if z < 0 else "+") + "}"
     except (TypeError, ValueError):
-        pass
+        c = str(charge or "").strip()                    # v6.25: text charges of charge_overrides, e.g. 'x-'
+        if c and c.lower() not in ("nan", "none", "0"):
+            q = "^{" + c.replace("-", "\u2212") + "}"
     return rf"$\mathrm{{{body}}}{q}$"
 
 
@@ -453,9 +459,45 @@ def _stage_lines(fig):
         ax.set_xlim(lo, hi)
 
 
+CLOCK_AXES = True                  # v6.25: every 'MD time' axis is drawn on the MD + kMC clock scale
+
+
+def _clock_axes(fig):
+    """Axes labelled with the MD time (data are MD + kMC clock times since v6.25): clock scale (0, 10^n ps)."""
+    from ..clock import LABEL, clock_axis
+    for ax in fig.axes:
+        lab = ax.get_xlabel() or ""
+        if "MD time" in lab and ax.get_xscale() == "linear":
+            for ln in ax.get_lines():                    # hold the value across a kMC waiting time (no ramp)
+                _hold_line(ln)
+            hi = ax.get_xlim()[1]
+            clock_axis(ax, LABEL, xmax=hi)
+
+
+def _hold_line(ln, gap_factor=5.0):
+    x, y = (np.asarray(v, float) for v in ln.get_data())
+    if x.size < 4 or np.any(np.diff(x) < 0):
+        return
+    from ..clock import fwd
+    dx = np.diff(fwd(x))                                 # gaps judged on the clock axis (equal bins stay equal)
+    pos = dx[dx > 0]
+    if not pos.size:
+        return
+    big = np.flatnonzero(dx > gap_factor * max(np.median(pos), 1e-12))
+    if not big.size:
+        return
+    xs, ys = list(x), list(y)
+    for i in big[::-1]:
+        xs.insert(i + 1, x[i + 1])
+        ys.insert(i + 1, y[i])
+    ln.set_data(xs, ys)
+
+
 def save_figure(fig, out_dir: str, stem: str, notes=(), show: bool = False) -> None:
     """Write the configured formats (PNG at 600 dpi; PDF/SVG keep editable text) and the notes."""
     os.makedirs(out_dir, exist_ok=True)
+    if CLOCK_AXES:
+        _clock_axes(fig)
     if STAGE_LINES and stem.startswith(("Fig", "SI_")):       # summary figures only (case figures start with the case)
         _stage_lines(fig)
     if not LEGEND_CASE_COUNTS and stem.startswith(("Fig", "SI_")):

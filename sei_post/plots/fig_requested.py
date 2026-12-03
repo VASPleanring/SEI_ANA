@@ -24,6 +24,8 @@ import numpy as np
 
 import heapq
 
+from ..clock import fwd, inv
+from ..clock import ck, ck1
 from .depict import mined_smiles
 from .style import glab, group_color, ordered_groups, save_figure, set_style, style_axes
 
@@ -57,7 +59,7 @@ def _runs(mask):
 def _collect(results, reg, k):
     series, paths, life = [], {}, []
     for r in results:
-        t = np.asarray(r["frames"].get("t", []), float)
+        t = ck(r["name"], np.asarray(r["frames"].get("t", []), float))     # v6.25: MD + kMC clock
         keys = list(r.get("count_keys") or [])
         c = (np.asarray(r["counts"][:, keys.index(k)], float) if k in keys and len(t)
              else np.zeros(len(t)))
@@ -81,7 +83,7 @@ def _collect(results, reg, k):
             e["n"] += 1
             e["n_rev"] += int(bool(ev.get("reversal", False)))
             e["cases"].add(r["name"])
-            e["t"].append(float(ev["t"]))
+            e["t"].append(ck1(r["name"], ev["t"]))
             e["kind"][ev.get("kind", "md")] += 1
     return series, paths, life
 
@@ -156,7 +158,7 @@ def _group_mean(series, groups, n_bins=60):
     tmax = max((s[2][-1] for s in series if len(s[2])), default=0.0)
     if tmax <= 0:
         return None, {}
-    edges = np.linspace(0, tmax, n_bins + 1)
+    edges = inv(np.linspace(0, fwd(tmax), n_bins + 1))  # v6.25: clock axis
     mid = 0.5 * (edges[1:] + edges[:-1])
     out = {}
     for g in groups:

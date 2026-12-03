@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from ..clock import fwd, inv
 from .fig_ensemble import _mean_band
 from .style import glab, group_color, ordered_groups, save_figure, set_style, style_axes
 
@@ -80,7 +81,7 @@ def _figs(out, cfg):
     tmax = float(max(sh["t_ps"].max() if len(sh) else 0, li["t_ps"].max() if len(li) else 0))
     edges = np.asarray(cfg.get("_stage_edges") or np.linspace(0, tmax, 5), float)
     t_fin = edges[-2] if len(edges) > 2 else 0.0
-    grid = np.linspace(0, tmax, 60)
+    grid = inv(np.linspace(0, fwd(tmax), 60))           # v6.25: clock axis
     set_style(cfg.get("dpi", 600))
     stems = []
 

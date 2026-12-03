@@ -1,6 +1,6 @@
 """Fig06A_sei_growth_abc (v6.16): panels a, b, c of Fig06_ensemble_sei_growth as a figure of their own.
 
-Same data and calculations as Fig06 (fig_ensemble.fig06): a SEI thickness vs MD time (mean +- SD over the cases,
+Same data and calculations as Fig06 (fig_ensemble.fig06): a SEI thickness vs MD + kMC time (mean +- SD over the cases,
 every case starting at (0, 0)), b total mass-density profile of the final window, c inorganic atom share per layer in
 the final window. Layout from the YAML key growth_figure.layout: 'row' (1 x 3, 183 mm wide, near-square panels;
 default) or 'column' (3 x 1, 89 mm wide); growth_figure.panel_height_mm sets the panel height.
@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 import matplotlib.pyplot as plt
 
+from ..clock import fwd, inv
 from . import fig_ensemble as fe
 from .common import LAYERS, box_points, final_window, no_data
 from .style import FONT, MM, glab, panel_label, save_figure
@@ -31,10 +32,10 @@ def fig06abc(src, out, groups, cfg=None):
         no_data(c, "no layer data")
     else:
         tmax = float(lay["t_ps"].max())
-        grid = np.linspace(0.0, tmax, 80)
+        grid = inv(np.linspace(0.0, fwd(tmax), 80))        # v6.25: equal steps on the clock axis
         for i, g in enumerate(groups):
             curves = [fe._thickness(f.sort_values("t_ps")) for _, f in lay[lay["group"] == g].groupby("case")]
-            res = fe._mean_band(curves, grid, sigma=fe.SIG_A)
+            res = fe._mean_band(curves, grid, sigma=fe.SIG_A * 2, time=True, min_frac=fe.MIN_CASE_FRAC)
             if res is None:
                 continue
             m, s, _cnt, _Y = res
@@ -96,5 +97,4 @@ def fig06abc(src, out, groups, cfg=None):
     save_figure(fig, out, "Fig06A_sei_growth_abc",
                 ["Panels a-c of Fig06 as a separate figure (same data and calculations). a: SEI thickness, mean +- SD "
                  "over the cases (Gaussian-smoothed, every case from (0, 0)); b: total mass density of the final window; "
-                 "c: inorganic atom share per layer in the final window (box = cases). Dashed verticals in a: reaction "
-                 "stage boundaries (reaction_stages_ps)."])
+                 "c: inorganic atom share per layer in the final window (box = cases). Time axis: MD + kMC clock."])

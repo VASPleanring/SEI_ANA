@@ -36,6 +36,7 @@ import numpy as np
 from matplotlib.patches import FancyBboxPatch, PathPatch, Polygon
 from matplotlib.path import Path
 
+from ..clock import ck1
 from . import depict as _dp
 from . import fig_network as fn
 from . import fig_gap_wide  # noqa: F401  v6.17: wider first column gaps for every drawn geometry
@@ -92,7 +93,7 @@ def formation_times(results):
             if ev.get("exclude", False) or ev.get("reversal", False):
                 continue
             for k in set(ev["P"]) - set(ev["R"]):
-                ts[k].append(float(ev["t"]))
+                ts[k].append(ck1(r["name"], ev["t"]))
     return {k: (float(np.median(v)), float(min(v)), len(v)) for k, v in ts.items()}
 
 
@@ -562,8 +563,8 @@ def _colorbar(ax, fig, W, H, ts, cfg, ucfg, which):
     cb.ax.xaxis.set_minor_formatter(plt.NullFormatter())
     cb.ax.xaxis.set_major_formatter(plt.FuncFormatter(
         lambda v, _p: (f"{v / 1000:g} ns" if v >= 1000 else f"{v:g} ps" if v >= 1 else f"{v:g}")))
-    lab = ("MD time (log scale): arrow = median time of the step" if str(ucfg.get("time", "median")) == "median"
-           else "MD time (log scale): arrow = first occurrence of the step")
+    lab = ("MD + kMC time (log scale): arrow = median time of the step" if str(ucfg.get("time", "median")) == "median"
+           else "MD + kMC time (log scale): arrow = first occurrence of the step")
     if ucfg.get("node_time", True):
         lab += "; tag = median time at which the species is formed"
     ax.text(x0, y0 - 0.115, lab, ha="left", va="top", fontsize=5.3, color="#333333")
