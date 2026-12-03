@@ -205,19 +205,81 @@ def formula_product(formula, charge, sid):
     return key
 
 
+# ---- v6.30: the first products of the two ring openings as 2D structures.
+# Both are closed-shell, neutral C3H4O3 isomers (species_ids_lock.csv: C3H4O3, charge 0) that keep the bond pattern of
+# the opening and saturate every valence; the open-shell (radical) precursors are not drawn. Coordinates in bond lengths.
+#   acyl C-O cleavage  -> 2-formyloxyacetaldehyde   O=CH-CH2-O-CH=O
+#   alkyl O-C cleavage -> ethenyl hydrogen carbonate CH2=CH-O-C(=O)-OH
+FIRST_ACYL = [("O", -1.30, 0.75), ("HC", -0.65, 0.00), ("H$_2$C", 0.00, 0.75), ("O", 0.65, 0.00),
+              ("HC", 1.30, 0.75), ("O", 1.30, 1.75)]
+FIRST_ACYL_B = [(0, 1, 2), (1, 2, 1), (2, 3, 1), (3, 4, 1), (4, 5, 2)]
+FIRST_ALKYL = [("H$_2$C", -1.30, 0.00), ("HC", -0.65, 0.75), ("O", 0.00, 0.00), ("C", 0.65, 0.75),
+               ("O", 0.65, 1.75), ("HO", 1.30, 0.00)]
+FIRST_ALKYL_B = [(0, 1, 2), (1, 2, 1), (2, 3, 1), (3, 4, 2), (3, 5, 1)]
+VALENCE = {"C": 4, "O": 2, "N": 3, "S": 2}
+
+
+def _label_parts(lab):
+    """Element and number of H of an atom label: 'H$_2$C' -> ('C', 2), 'HO' -> ('O', 1), 'O' -> ('O', 0)."""
+    plain = re.sub(r"\$[^$]*\$", lambda m: re.sub(r"[$_{}^]", "", m.group(0)), lab)
+    m = re.fullmatch(r"H(\d*)([A-Z][a-z]?)", plain)
+    return (m.group(2), int(m.group(1) or 1)) if m else (plain, 0)
+
+
+def check_structure(atoms, bonds):
+    """Valence check of a drawn product: every heavy atom must reach its valence from its bonds and H labels.
+    Returns (formula in Hill order, list of problems); an empty list means a closed-shell, reasonable structure."""
+    bo = [0] * len(atoms)
+    for b in bonds:
+        bo[b[0]] += b[2]
+        bo[b[1]] += b[2]
+    problems, counts, nH = [], {}, 0
+    for k, (lab, _x, _y) in enumerate(atoms):
+        el, h = _label_parts(lab)
+        counts[el] = counts.get(el, 0) + 1
+        nH += h
+        if el not in VALENCE:
+            problems.append(f"atom {k} {lab}: element {el} not checked")
+        elif bo[k] + h != VALENCE[el]:
+            problems.append(f"atom {k} {lab}: valence {bo[k] + h} instead of {VALENCE[el]}")
+    parts = []
+    if "C" in counts:
+        parts.append("C" + (str(counts["C"]) if counts["C"] > 1 else ""))
+    if nH:
+        parts.append("H" + (str(nH) if nH > 1 else ""))
+    for el in sorted(e for e in counts if e != "C"):
+        parts.append(el + (str(counts[el]) if counts[el] > 1 else ""))
+    return "".join(parts), problems
+
+
+def struct_product(key, atoms, bonds, sid, formula):
+    """A closed-shell product drawn as a 2D structure; the ID and the formula are written under it."""
+    name = _formula_tex(formula)
+    MOL[key] = {"atoms": [tuple(a) for a in atoms], "bonds": [tuple(b) for b in bonds],
+                "name": (f"{sid}\n{name}" if sid else name), "charge": ""}
+    return key
+
+
 def scheme_ec(ax, fs=6.2, prods=None):
     """EC -> the two first products of the ring openings (what Fig 5 b-e count). prods = {'EC', 'acyl', 'alkyl'}:
-    {'id', 'formula', 'charge'} from species_ids_lock.csv (via species_registry.csv). Only the first products are drawn
-    (v6.28): formula, charge and ID; the reaction type is written on the arrow."""
+    {'id', 'formula', 'charge'} from species_ids_lock.csv (via species_registry.csv). The first products are drawn as
+    2D structures (v6.30) when their formula is C3H4O3, they are neutral and the structure passes the valence check;
+    otherwise they are drawn by formula only."""
+    from ..species_labels import normalize_charge
     prods = prods or {}
     hl = {"acyl": COL[PATH_ACYL], "alkyl": COL[PATH_ALKYL]}
 
-    def pr(role):
+    def pr(role, key, atoms, bonds):
         d = prods.get(role) or {}
-        return formula_product(d.get("formula") or "C3H4O3", d.get("charge", ""), d.get("id", ""))
+        formula = str(d.get("formula") or "C3H4O3")
+        if formula == "C3H4O3" and normalize_charge(d.get("charge", "")) == "" and not check_structure(atoms, bonds)[1]:
+            return struct_product(key, atoms, bonds, d.get("id", ""), formula)
+        return formula_product(formula, d.get("charge", ""), d.get("id", ""))
     ec = _with_id("EC", (prods.get("EC") or {}).get("id"))
-    _rows_layout(ax, [(ec, "acyl C\u2013O cleavage", COL[PATH_ACYL], [pr("acyl")], hl),
-                      (None, "alkyl O\u2013C cleavage", COL[PATH_ALKYL], [pr("alkyl")], hl)], fs, 0.30)
+    _rows_layout(ax, [(ec, "acyl C\u2013O cleavage", COL[PATH_ACYL],
+                       [pr("acyl", "prod2d:acyl", FIRST_ACYL, FIRST_ACYL_B)], hl),
+                      (None, "alkyl O\u2013C cleavage", COL[PATH_ALKYL],
+                       [pr("alkyl", "prod2d:alkyl", FIRST_ALKYL, FIRST_ALKYL_B)], hl)], fs, 0.30)
 
 
 def scheme_co(ax, fs=6.0):

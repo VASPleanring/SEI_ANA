@@ -681,10 +681,7 @@ NOTES = {
                   "averaging as Fig 3b). Source: p3_clock_series.csv.",
     "PaperFig4e": "Li-X coordination numbers of mobile non-metallic Li per zone and electrolyte (coloured bar on top = "
                   "electrolyte). Source: p4e_li_coordination.csv.",
-    "PaperFig5a": "EC and the two ring-opening reactions: the reaction type is written on each arrow, the cleaved bond "
-                  "is highlighted in the path colour. The first product of each opening is given by formula, charge "
-                  "and species ID (species_ids_lock.csv via species_registry.csv; paper.fig5_ids). Products formed "
-                  "from the first products are not drawn.",
+    "PaperFig5a": "EC and the two ring-opening reactions: the reaction type is written on each arrow, the cleaved bond is highlighted in the path colour. The first products are 2D structures of the closed-shell neutral C3H4O3 isomers that keep the bonds of each opening: acyl C\u2013O cleavage gives 2-formyloxyacetaldehyde (ID-004), alkyl O\u2013C cleavage gives ethenyl hydrogen carbonate (ID-005); the open-shell (radical) precursors are not drawn. IDs and formulas from species_ids_lock.csv (via species_registry.csv; paper.fig5_ids).",
     "PaperFig5b": "EC ring openings vs the height of the first broken ring bond above the Li surface at the moment of "
                   "the opening, pooled over all trajectories (acyl up, alkyl down, bins of depth_bin_A); background: "
                   "median SEI thirds of all trajectories; triangles: medians (Cliff's delta and Mann-Whitney p "
