@@ -154,7 +154,7 @@ def run_paper(results, cfg, figdir, rebuild=False):
     c3 = decide_c3(pc, dft)
     print(f"[paper] C3 (CO deoxygenation / Li2O origin): {c3[0]} - {c3[1]}")
     ctx = {"groups": groups, "pc": pc, "representative": rep,
-           "registry_csv": os.path.join(cfg.get("output_dir", ""), "species_registry.csv"),
+           "registry_csv": os.path.join(os.path.dirname(os.path.abspath(figdir)), "species_registry.csv"),
            "representative_group": pc.get("representative_group") or (by[rep]["group"] if rep in by else None),
            "c3": c3[0], "c3_reason": c3[1], "dft": dft}
     try:

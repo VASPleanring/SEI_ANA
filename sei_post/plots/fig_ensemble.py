@@ -187,13 +187,13 @@ def _paper(out, name):
 
 
 def _inorganic_share_panel(c, lay, groups, out=None):
-    """v6.27: inorganic atom share per SEI zone. With the paper tables (p4c_inorganic_share.csv): the composition
-    zones of PaperFig4 (inner / middle / outer from the product composition, whole SEI = below z_SEI) - the zones of
-    the paper. Without them: thirds of z_top of the main analysis (flagged in the notes)."""
+    """v6.28: inorganic atom share per SEI third (inner / middle / outer = z_SEI/3 each, whole SEI = below z_SEI).
+    With the paper tables (p4c_inorganic_share.csv, the zones of PaperFig4) the paper's values are used. Without them:
+    thirds of z_top of the main analysis (flagged in the notes)."""
     n = len(groups)
     pos_base = np.arange(4)
     pz = _paper(out, "p4c_inorganic_share.csv")
-    pz = pz[pz["zone_definition"] == "composition"] if len(pz) else pz
+    pz = pz[pz["zone_definition"] == "thirds of z_sei"] if len(pz) else pz
     for i, g in enumerate(groups):
         if len(pz):
             d = pz[pz["group"] == g]
@@ -230,7 +230,7 @@ def _position_panel(ax, ff, g, top_n=14, zones=None):
     med = sei[sei["species_id"].isin(top)].groupby("species_id")["z_A"].median().sort_values()
     order = list(med.index)
     zt = float(sub["z_top_A"].median())
-    if zones is not None and all(np.isfinite(zones)):   # v6.27: composition zones of the paper (PaperFig4)
+    if zones is not None and all(np.isfinite(zones)):   # v6.28: SEI thirds of the paper (z_SEI / 3 zones)
         for k, L in enumerate(("inner", "middle", "outer")):
             ax.axvspan(zones[k], zones[k + 1], color=LAYER_COL[L], alpha=0.12, lw=0)
         zt = zones[3]
@@ -297,11 +297,11 @@ def fig06(src, out, groups):
               "PaperFig3b); every case from (0, 0), held across kMC waiting times, >= half of the cases.")
     save_figure(fig, out, "Fig06_ensemble_sei_growth",
                 [note_a,
-                 ("b: inorganic atom share per composition zone of the paper (PaperFig4; p4c_inorganic_share.csv, "
+                 ("b: inorganic atom share per SEI third of the paper (PaperFig4c; p4c_inorganic_share.csv, "
                   "final window); whole SEI = below z_SEI; boxes = cases." if how_b == "paper" else
                   "b: inorganic atom share per third of z_top (paper step not run); boxes = cases."),
                  "c-f: final frame of every case of the electrolyte, pooled; boxes: median and quartiles of the heights "
-                 "of each fragment (14 most abundant non-precursor species); shaded: composition zones of the paper "
+                 "of each fragment (14 most abundant non-precursor species); shaded: SEI thirds of the paper "
                  "(median z1, z2, z_SEI of the electrolyte, p4_zones_groups.csv; thirds of z_top without them). "
                  "Labels: new ID, formula and the charge of species_ids_lock.csv (YAML charge_overrides win)."])
 

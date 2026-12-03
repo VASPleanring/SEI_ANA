@@ -129,7 +129,7 @@ def run_diagnostics(results, tracks, D, pc, c3, out, figdir=None):
     ZS = pd.concat(zs_rows) if zs_rows else pd.DataFrame()
     z = D.get("zones", pd.DataFrame())
     for _, x in z.iterrows():
-        ok = str(x.get("method", "")).startswith("composition") and x.get("z1_A", np.nan) < x.get("z2_A", np.nan) \
+        ok = str(x.get("method", "")).startswith("thirds") and x.get("z1_A", np.nan) < x.get("z2_A", np.nan) \
             < x.get("z_sei_A", np.nan)
         rows.append(_row(f"zones[{x['case']}]", "OK" if ok else "WARN",
                          f"{x.get('method')}: z1 {x.get('z1_A', np.nan):.2f}, z2 {x.get('z2_A', np.nan):.2f}, "
@@ -184,7 +184,7 @@ def run_diagnostics(results, tracks, D, pc, c3, out, figdir=None):
                          f"(bonds between unrecorded atoms); {int(cpth['approx'].sum())} pathways touch atoms of "
                          "fragments present in the first frame that are not EC / FSI / PF6 (approx)"))
         gas = float((cpth["final_category"] == "CO gas (released)").mean())
-        rows.append(_row("co_final", "OK", f"final products: " + ", ".join(
+        rows.append(_row("co_final", "OK", "final products: " + ", ".join(
             f"{k} {v}" for k, v in cpth["final_category"].value_counts().items()) + f"; CO gas share {gas:.2f}"))
     for _, x in D.get("xps", pd.DataFrame()).iterrows():
         p = x.get("p_value", np.nan)

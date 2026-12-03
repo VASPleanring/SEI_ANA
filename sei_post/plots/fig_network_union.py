@@ -68,6 +68,7 @@ DEFAULTS = {
     "key": {"match_fig3": True, "top_products": 10, "include_force_ids": True, "extra_ids": [], "min_net_events": 2,
             "keep_in": 1, "keep_out": 0, "width_mm": 177.8, "max_height_mm": 215, "structure_scale": 1.05,
             "min_structure_scale": 0.7, "fit_page": True, "gap_y_mm": 5.5, "layout_restarts": 64,
+            "clear_layout": {"gap_y_mm": 1.8, "compact_gap_mm": 2.2, "legend_h_in": 0.95},   # v6.28: clear variant
             "col_gap_first_mm": 14, "col_gap_mm": 10, "col_gap_last_mm": 8},
 }
 
@@ -349,7 +350,9 @@ def draw_union(tag, title, which, results, reg, cfg, out, ucfg):
     if which == "key":
         if (ucfg.get("key") or {}).get("clear_figure", True):      # v6.27: the same figure without time / copies /
             uc_ = {**ucfg, "node_time": False, "clear": True}       # product frames / stage and legend texts
-            _render(G, stem + "_clear", title.split(" with reaction time")[0], which, results, reg, cfg, ncfg, uc_,
+            Gc = _relayout_clear(G, (ucfg.get("key") or {}).get("clear_layout") or {})
+            print(f"[union] {stem}_clear: {Gc['W'] / MM:.0f} x {Gc['H'] / MM:.0f} mm (clear layout)")
+            _render(Gc, stem + "_clear", title.split(" with reaction time")[0], which, results, reg, cfg, ncfg, uc_,
                     dep, covr, prec, ts, t_edge, t_form, {}, ncases_fin, set(), sscale, out)
         if (ucfg.get("key") or {}).get("designed_figure", True):   # v6.27: Fig3_network_designed
             try:
@@ -545,11 +548,91 @@ def _render(G, stem, title, which, results, reg, cfg, ncfg, ucfg, dep, covr, pre
     if old_w is not None:
         _dp.ATOM_LABEL_WEIGHT = old_w
 
-    _colorbar(ax, fig, W, H, ts, cfg, ucfg, which)
+    if ucfg.get("clear"):                      # v6.28: the clear variant has a large legend
+        _colorbar_big(ax, fig, W, H, LH, ts)
+    else:
+        _colorbar(ax, fig, W, H, ts, cfg, ucfg, which)
     cap = _caption(stem, which, G, ts, ucfg, len(results))
     save_figure(fig, out, stem, [cap])
     with open(os.path.join(out, f"{stem}_caption.txt"), "w", encoding="utf-8") as fh:
         fh.write(cap + "\n")
+
+
+def _relayout_clear(G0, lay):
+    """Vertical layout of the clear key figure (v6.28). The columns, the order inside every column and the species
+    cells are those of Fig3_network_<tag> (G0); only the vertical packing changes: neighbours in a column are
+    gap_y_mm apart (least-squares placement as in Fig 3), every empty band taller than compact_gap_mm is closed, and
+    a legend strip of legend_h_in is kept below the network."""
+    gap_mm = float(lay.get("gap_y_mm", 1.8))
+    comp_mm = float(lay.get("compact_gap_mm", 2.2))
+    leg = float(lay.get("legend_h_in", 0.95))
+    G = dict(G0)
+    height = {i: it["h"] for i, it in G0["items"].items()}
+    uedges = []
+    for e, ids in G0["chains"].items():
+        wn = float(G0["edges"][e]) ** 0.5
+        uedges += [(p, q, wn) for p, q in zip(ids[:-1], ids[1:])]
+    gap = gap_mm * MM
+    y = fn._place_y(G0["layers"], uedges, height, gap)
+    real = {i for i, it in G0["items"].items() if it["key"] is not None}
+    y = _compact_bands(y, height, real, comp_mm * MM)
+    top = max(y[i] + height[i] / 2.0 for i in y)
+    bot = min(y[i] - height[i] / 2.0 for i in y)
+    G.update(y=y, top=top, bot=bot, legend_h=leg, H=(top - bot) + leg + G0["head_h"])
+    return G
+
+
+def _compact_bands(y, height, real, max_gap):
+    """Close the empty horizontal bands between species cells taller than max_gap. Routing points of long steps
+    (items not in `real`) may lie inside a band: they are remapped linearly into the closed band, so the steps keep
+    their order and their smooth course. Items above a band move down by the amount removed."""
+    iv = sorted((y[i] - height[i] / 2.0, y[i] + height[i] / 2.0) for i in real)
+    if not iv:
+        return y
+    merged = [list(iv[0])]
+    for lo, hi in iv[1:]:
+        if lo <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], hi)
+        else:
+            merged.append([lo, hi])
+    bands = [(hi0, lo1) for (_l0, hi0), (lo1, _h1) in zip(merged[:-1], merged[1:]) if lo1 - hi0 > max_gap]
+    if not bands:
+        return y
+
+    def remap(v):
+        shift = 0.0
+        for hi0, lo1 in bands:
+            if v >= lo1:
+                shift += (lo1 - hi0) - max_gap
+            elif v > hi0:
+                return hi0 - shift + (v - hi0) * max_gap / (lo1 - hi0)
+            else:
+                break
+        return v - shift
+    return {i: remap(v) for i, v in y.items()}
+
+
+def _colorbar_big(ax, fig, W, H, LH, ts):
+    """Colour bar and width key of the clear key figure (v6.28): type 7 pt / 6.5 pt, the strip LH inches high."""
+    cw = min(3.6, 0.52 * W)
+    x0, y0, hb = fn.MARGIN + 0.10, 0.30, 0.10
+    cax = ax.inset_axes([x0 / W, y0 / H, cw / W, hb / H])
+    sm = plt.cm.ScalarMappable(norm=ts.norm, cmap=ts.cmap)
+    cb = fig.colorbar(sm, cax=cax, orientation="horizontal")
+    cb.outline.set_linewidth(0.5)
+    cb.ax.tick_params(labelsize=6.5, length=2.0, pad=1.5, width=0.5)
+    cb.ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    cb.ax.xaxis.set_major_formatter(plt.FuncFormatter(
+        lambda v, _p: (f"{v / 1000:g} ns" if v >= 1000 else f"{v:g} ps" if v >= 1 else f"{v:g}")))
+    ax.text(x0, y0 + hb + 0.17, "MD + kMC time of the step (median, log scale)", ha="left", va="bottom",
+            fontsize=7.0, color="#222222")
+    xw = x0 + cw + 0.55
+    ax.text(xw, y0 + hb + 0.17, "net events of the step", ha="left", va="bottom", fontsize=7.0, color="#222222")
+    xs = xw
+    for v, lw in (("few", 0.6), ("many", 3.0)):
+        ax.plot([xs, xs + 0.34], [y0 + hb / 2] * 2, color="#7A7A7A", lw=lw, solid_capstyle="butt")
+        ax.text(xs + 0.40, y0 + hb / 2, v, ha="left", va="center", fontsize=6.5, color="#333333")
+        xs += 0.98
 
 
 def _pills(ax, tags, xc, ybase):

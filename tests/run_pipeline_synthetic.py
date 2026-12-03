@@ -90,6 +90,11 @@ def main():
          os.path.isfile(os.path.join(fig, "Fig3U_all_key_products_clear.png"))),
         ("RDF windows carry the MD + kMC time", "window_mid_clock_ps" in
          open(os.path.join(fig, "source_data", "rdf_snapshot_summary.csv")).readline()),
+        ("SEI zones are thirds of z_sei (paper p4_zones.csv)", all(
+            str(r["method"]).startswith("thirds") and abs(float(r["z1_A"]) - float(r["z_sei_A"]) / 3) < 1e-3
+            for r in rows(os.path.join(fig, "source_data", "paper", "p4_zones.csv")) if r.get("z1_A") not in ("", None))),
+        ("Fig 5a scheme: first products drawn (paper figure written)",
+         os.path.isfile(os.path.join(fig, "paper", "panels", "PaperFig5a.png"))),
         ("no FAIL in the logs", "[FAIL]" not in log1 + log2 and "Traceback" not in log1 + log2),
     ]
     bad = 0

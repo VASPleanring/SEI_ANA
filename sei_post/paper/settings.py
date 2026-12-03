@@ -38,12 +38,8 @@ PAPER_DEFAULTS = {
     # ------------------------------------------------------------ SEI boundary (zones.sei_boundary)
     "sei_phi": 0.5,
     "sei_persist_A": 2.0,
-    # ------------------------------------------------------------ zones and species (zones.py, Fig 4)
+    # ------------------------------------------------------------ SEI zones: thirds of z_sei (zones.py, v6.28)
     "final_window_ps": 100.0,
-    "n_zones": 3,
-    "zone_min_width_A": 2.0,
-    "zone_features": ["C (carbide)", "O2-", "F-", "glycolate", "CO3 2-", "alkyl carbonate", "anion fragment",
-                      "other inorganic", "other organic", "gas", "electrolyte"],
     # reference depth order, inner -> outer (Fig 4b). Default = the order of the figure plan; CHECK against the
     # cited cryo-XPS depth profile and set xps_reference to the citation.
     "xps_order": ["C (carbide)", "O2-", "glycolate", "F-", "CO3 2-"],
@@ -55,9 +51,8 @@ PAPER_DEFAULTS = {
     # ------------------------------------------------------------ Fig 5 (v6.21)
     "depth_bin_A": 1.0,            # Fig 5b: bins of the opening height (pooled over all trajectories)
     "depth_range_A": [-2.0, 30.0],
-    # v6.27: species IDs written under the Fig 5a scheme (checked against species_registry.csv by formula)
-    "fig5_ids": {"EC": "ID-001", "acyl_open": "ID-004", "alkyl_open": "ID-005", "CO": "ID-173",
-                 "glycolate": "ID-092", "C2H4": "ID-174", "CO3": "ID-154"},
+    # v6.28: species IDs of the Fig 5a scheme; formula and charge are read from species_registry.csv (= the lock)
+    "fig5_ids": {"EC": "ID-001", "acyl_open": "ID-004", "alkyl_open": "ID-005"},
     "fig5_env_metric": "z_rel_A",  # Fig 5d: z_rel_A (opening height) | d_metal_Li_A (distance to metallic Li)
     # ------------------------------------------------------------ SI: CO evolution (co_evolution.py)
     "co_evolution": True,          # follow the C and the O of every CO formed from the EC carbonyl to the last frame

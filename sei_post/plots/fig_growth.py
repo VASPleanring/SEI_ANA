@@ -32,7 +32,7 @@ def fig06abc(src, out, groups, cfg=None):
         no_data(c, "no layer data")
     else:
         fe._thickness_panel(a, lay, groups, out)       # v6.26: the z_SEI curves of PaperFig3b when available
-        fe._inorganic_share_panel(c, lay, groups, out)  # v6.27: composition zones of the paper
+        fe._inorganic_share_panel(c, lay, groups, out)  # v6.28: SEI thirds of the paper
     if pfin.empty:
         no_data(b, "no final profiles")
     else:

@@ -8,6 +8,13 @@
 
 当前版本：`6.26.0`（`sei_post/__init__.py`）。
 
+## v6.28 更新
+
+- **SEI 分区**：论文中的分区改为 z_SEI 的三等分（inner / middle / outer，各为 z_SEI/3）。组成分区（动态规划）已删除；全局 Fig 06 在有 paper 步骤结果时使用与论文相同的分区。
+- **PaperFig5_carbonyl_first**：图 a 只画两条开环路径的一级产物，以化学式、电荷和 ID 表示（来自 species_registry.csv，即 species_ids_lock.csv）；箭头与路径图例统一为 acyl C–O cleavage / alkyl O–C cleavage。
+- **Fig3U_all_key_products_clear**：独立的纵向排布（`network_union.key.clear_layout`：行间距 1.8 mm，压缩超过 2.2 mm 的空带，长边的折点可在空带内移动），底部色标和宽度图例放大为 7 pt。
+- **已知差异**：全局层定义（Fig 08 等，`case_analysis._layers`）仍按 z_top 三等分，与论文的 z_SEI 不同，尚未统一。
+
 ## v6.26 更新
 
 ### JACS 插图规范（ACS 作者指南 Appendix 2）

@@ -64,7 +64,7 @@ def write_extxyz(path, s, comment):
 
 def make_snapshots(case, targets, cfg, out_fig, src, P=None, pc=None, clock=None):
     """targets: [(MD time, label, how it was selected)]; clock: MD time -> MD + kMC clock (ps)."""
-    from .zones import chemical_zones, sei_boundary, window_profile
+    from .zones import sei_boundary, sei_zones, window_profile
     idx = scan(case, float(cfg.get("dump_fs", 100.0)), int(cfg.get("frame_stride", 1) or 1))
     if not idx:
         return pd.DataFrame()
@@ -94,7 +94,7 @@ def make_snapshots(case, targets, cfg, out_fig, src, P=None, pc=None, clock=None
             prof = window_profile(P, ta - win, ta + 1e-6)
             if prof["frames"] > 0:
                 zs, phi, Pp, Ee, Mm = sei_boundary(prof, pc)
-                ez, how = chemical_zones(prof, zs, pc)
+                ez, how = sei_zones(zs)
                 row.update(z_sei_A=zs, zone_method=how, window_frames=prof["frames"])
                 if ez:
                     row.update(z1_A=ez[1], z2_A=ez[2])

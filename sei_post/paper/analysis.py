@@ -10,7 +10,7 @@ Definitions (all on the filtered, two-threshold bonds of the main analysis):
                      'ethylene (alkyl O-C)' only alkyl bonds broke                -> textbook (carbonate / LEDC) path
                      'mixed'                both kinds within coincide_ps
   opening depth      z_rel_A of the opening = height of the midpoint of the first broken ring bond above the Li
-                     surface at that moment (v6.21: also classified into the composition zones of the case)
+                     surface at that moment (v6.28: also classified into the SEI thirds of the case)
   CO formation       the carbonyl C keeps exactly one heavy neighbour, an O, and no H, for >= persist_ps
   CO deoxygenation   after CO formation the carbonyl C has no O neighbour for >= persist_ps
   CO fate            motif / formula of the fragment that holds the carbonyl C in the last frame

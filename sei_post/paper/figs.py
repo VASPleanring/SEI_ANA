@@ -42,7 +42,7 @@ CAT_ALPHA = {"Li metal": 0.95, "Li+": 0.9, "inorganic": 0.95, "organic": 0.95, "
 ZONE_COL = {"Li metal": "#E3E3E3", "inner": "#C9D5EA", "middle": "#EFE3CC", "outer": "#D3EADF", "electrolyte": "#FFFFFF"}
 ZONE_SOLID = {"inner": "#3C5488", "middle": "#C4A15A", "outer": "#00A087", "above SEI": "#D0D0D0"}
 PATH_COL = {PATH_ACYL: "#C23B2B", PATH_ALKYL: "#2B4C9B", "CO deoxygenation": "#7A5BA6"}
-PATH_LAB = {PATH_ACYL: "carbonyl-first (acyl C\u2013O)", PATH_ALKYL: "textbook (alkyl O\u2013C)",
+PATH_LAB = {PATH_ACYL: "acyl C\u2013O cleavage", PATH_ALKYL: "alkyl O\u2013C cleavage",
             "CO deoxygenation": "CO deoxygenation"}
 SPEC_COL = {"C (carbide)": "#222222", "O2-": "#A23B72", "glycolate": "#E69F00", "F-": "#009E73", "CO3 2-": "#8C564B",
             "alkyl carbonate": "#F0A39A", "anion fragment": "#3C5488"}
@@ -394,7 +394,7 @@ def figure_4a_by_group(S, ctx, out):
                handlelength=1.5, columnspacing=1.2)
     save_figure(fig, out, "PaperFig4a_by_electrolyte", [
         "Smoothed number density of the key SEI species in the final window (last final_window_ps of every "
-        "trajectory), mean over the trajectories of each electrolyte; common axes. Background: composition zones "
+        "trajectory), mean over the trajectories of each electrolyte; common axes. Background: SEI thirds "
         "(median z1, z2, z_SEI over the trajectories of the electrolyte; p4_zones_groups.csv). EC and Li metal "
         "scaled to 45 % of the common maximum. Source: p4a_profiles_groups.csv."])
     plt.close(fig)
@@ -440,7 +440,7 @@ def panel_4c(ax, S, ctx):
     if C.empty:
         _nodata(ax, "no shares")
         return
-    C = C[C["zone_definition"] == "composition"]
+    C = C[C["zone_definition"] == "thirds of z_sei"]
     zones = list(ZONES) + ["whole SEI"]
     G = ctx["groups"]
     w = 0.8 / max(len(G), 1)
@@ -497,23 +497,33 @@ def panel_4e(ax, S, ctx):
 
 # =========================================================================== Figure 5
 def panel_5a(ax, S, ctx):
-    """Scheme: EC, the two ring-opening reactions written on the arrows, products as 2D structures."""
+    """Scheme: EC, the two ring-opening reactions (reaction type on the arrows) and their first products."""
     from .schemes import scheme_ec
-    scheme_ec(ax, FS["ann"] + 0.3, fig5_ids(ctx))
+    scheme_ec(ax, FS["ann"] + 0.3, fig5_products(ctx))
 
 
-def fig5_ids(ctx):
-    """Species IDs of the Fig 5a scheme: paper.fig5_ids, checked against species_registry.csv (formula)."""
-    ids = dict(ctx["pc"].get("fig5_ids") or {})
+def fig5_products(ctx):
+    """Species of the Fig 5a scheme (v6.28): IDs from paper.fig5_ids; formula and charge from species_registry.csv,
+    i.e. species_ids_lock.csv, so the scheme shows exactly what the lock says."""
+    import pandas as pd
+    ids = ctx["pc"].get("fig5_ids") or {}
+    info = {"EC": {"id": ids.get("EC", ""), "formula": "C3H4O3", "charge": ""},
+            "acyl": {"id": ids.get("acyl_open", ""), "formula": "C3H4O3", "charge": ""},
+            "alkyl": {"id": ids.get("alkyl_open", ""), "formula": "C3H4O3", "charge": ""}}
     reg = ctx.get("registry_csv")
     if reg and os.path.isfile(reg):
-        import pandas as pd
         R = pd.read_csv(reg)
-        f_of = dict(zip(R["id"], R["formula"]))
-        want = {"EC": "C3H4O3", "acyl_open": "C3H4O3", "alkyl_open": "C3H4O3", "CO": "CO", "glycolate": "C2H4O2",
-                "C2H4": "C2H4", "CO3": "CO3"}
-        ids = {k: v for k, v in ids.items() if f_of.get(v) == want.get(k, f_of.get(v))}
-    return ids
+        by = {str(r["id"]): r for _, r in R.iterrows()}
+        for role, key in (("EC", "EC"), ("acyl", "acyl_open"), ("alkyl", "alkyl_open")):
+            sid = str(ids.get(key, ""))
+            if sid in by:
+                r = by[sid]
+                q = r.get("charge")
+                info[role] = {"id": sid, "formula": str(r["formula"]),
+                              "charge": "" if (q is None or (isinstance(q, float) and np.isnan(q))) else str(q)}
+            elif sid:
+                print(f"[paper] Fig 5a: {sid} ({key}) is not in species_registry.csv; formula not checked")
+    return info
 
 
 def panel_5b(ax, S, ctx):
@@ -544,10 +554,6 @@ def panel_5b(ax, S, ctx):
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _p: f"{abs(v):g}"))
     ax.set_xlabel("height above Li surface at the opening (\u00c5)", fontsize=FS["lab"])
     ax.set_ylabel("EC ring openings, all trajectories", fontsize=FS["lab"])
-    ax.text(0.98, 0.95, "acyl C\u2013O (carbonyl-first)", transform=ax.transAxes, ha="right", va="top",
-            fontsize=FS["ann"], color=PATH_COL[PATH_ACYL], fontweight="bold")
-    ax.text(0.98, 0.05, "alkyl O\u2013C (textbook)", transform=ax.transAxes, ha="right", va="bottom",
-            fontsize=FS["ann"], color=PATH_COL[PATH_ALKYL], fontweight="bold")
     if len(Sm):
         s = Sm[Sm["group"] == "all"]
         for p, sign in ((PATH_ACYL, 1), (PATH_ALKYL, -1)):
@@ -663,25 +669,25 @@ NOTES = {
                   "Source: p3_clock_series.csv, p3_clock_cases.csv.",
     "PaperFig3c": "Remaining intact EC, intact anions and mobile metallic Li relative to t = 0 on the MD + kMC clock "
                   "(same averaging as b). Source: p3_clock_series.csv.",
-    "PaperFig4a": "Smoothed number density of the key species in the final window and the composition-defined zones of "
+    "PaperFig4a": "Smoothed number density of the key species in the final window and the SEI thirds (z_SEI / 3 zones) of "
                   "the representative electrolyte; EC and Li metal scaled. Source: p4a_profiles_*.csv, p4_zones*.csv.",
     "PaperFig4b": "Median height of key species (median and IQR over trajectories); rows in the reference depth order "
                   "(paper.xps_order / xps_reference). Kendall tau_b = rank correlation between the reference order and "
                   "the simulated order of the median heights (+1 identical, -1 reversed); with n = 5 species only "
                   "tau = 1 reaches p < 0.05. Source: p4b_*.csv.",
-    "PaperFig4c": "Inorganic atom share per composition zone: bars = mean, error = SD, dots = trajectories. Source: "
+    "PaperFig4c": "Inorganic atom share per SEI third (inner, middle, outer; whole SEI = below z_SEI): bars = mean, error = SD, dots = trajectories. Source: "
                   "p4c_inorganic_share.csv.",
     "PaperFig4d": "Fraction of original bonds broken per FSI- (solid) and PF6- (dashed) on the MD + kMC clock (same "
                   "averaging as Fig 3b). Source: p3_clock_series.csv.",
     "PaperFig4e": "Li-X coordination numbers of mobile non-metallic Li per zone and electrolyte (coloured bar on top = "
                   "electrolyte). Source: p4e_li_coordination.csv.",
-    "PaperFig5a": "EC and the two ring-opening reactions (reaction type on the arrow; cleaved bond highlighted in the "
-                  "path colour) with their first products - the ring-opened EC radical anions counted in b-e (IDs of "
-                  "this run, paper.fig5_ids checked against species_registry.csv) - and, after the small arrow, the "
-                  "products they go on to form (CO + glycolate; C2H4 + CO3^2-).",
+    "PaperFig5a": "EC and the two ring-opening reactions: the reaction type is written on each arrow, the cleaved bond "
+                  "is highlighted in the path colour. The first product of each opening is given by formula, charge "
+                  "and species ID (species_ids_lock.csv via species_registry.csv; paper.fig5_ids). Products formed "
+                  "from the first products are not drawn.",
     "PaperFig5b": "EC ring openings vs the height of the first broken ring bond above the Li surface at the moment of "
                   "the opening, pooled over all trajectories (acyl up, alkyl down, bins of depth_bin_A); background: "
-                  "median composition zones of all trajectories; triangles: medians (Cliff's delta and Mann-Whitney p "
+                  "median SEI thirds of all trajectories; triangles: medians (Cliff's delta and Mann-Whitney p "
                   "of the two height distributions: p5b_depth_summary.csv). Source: p5b_depth_pooled.csv.",
     "PaperFig5c": "EC ring openings per trajectory by electrolyte: bars = mean, error = SD, dots = trajectories "
                   "(totals and acyl-dominant trajectories: p5a_path_counts_groups.csv). Source: p5a_path_counts_*.csv.",

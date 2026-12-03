@@ -1,9 +1,11 @@
 """Reaction schemes with 2D structures (Fig 5a and the SI CO-evolution figure), drawn with matplotlib only (no RDKit).
 Every scheme: the reactant on the left, one arrow per reaction path with the reaction type written on the arrow (path
-colour), the products as 2D structures at the arrow head. Charges are shown only for textbook species (glycolate,
+colour); the first products of Fig 5a are given by formula, charge and ID. Charges are shown only for textbook species (glycolate,
 carbonate, F-, O2-); fragments of an MLFF trajectory carry no charge information.
 """
 from __future__ import annotations
+
+import re
 
 import numpy as np
 
@@ -43,15 +45,6 @@ MOL = {
                "C bound to S/N/P/F"),
     "F-": _M([("F$^{-}$", 0, 0)], [], "\u2192 LiF"),
     # v6.27: first (primary) products of the two ring openings - ring-opened EC radical anions
-    "EC_acyl": _M([("$^{-}$O", -2.0, 0.3), ("", -1.15, -0.2), ("", -0.3, 0.3), ("O", 0.55, -0.2),
-                   ("C$^{\u2022}$", 1.4, 0.3), ("O", 1.4, 1.25)],
-                  [(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 4, 1), (4, 5, 2)], "\u207bOCH$_2$CH$_2$OC$^{\u2022}$=O"),
-    "EC_alkyl": _M([("$^{\u2022}$CH$_2$", -2.0, 0.3), ("", -1.15, -0.2), ("O", -0.3, 0.3), ("", 0.55, -0.2),
-                    ("O", 0.55, -1.15), ("O$^{-}$", 1.4, 0.3)],
-                   [(0, 1, 1), (1, 2, 1), (2, 3, 1), (3, 4, 2), (3, 5, 1)], "$^{\u2022}$CH$_2$CH$_2$OCO$_2^{-}$"),
-    "glyc_f": _M([("(CH$_2$O)$_2^{2-}$", 0, 0)], [], ""),
-    "CO3_f": _M([("CO$_3^{2-}$", 0, 0)], [], ""),
-    "->": _M([("\u27f6", 0, 0)], [], ""),
     # v6.27: formulas with the charges used in the paper (C is C^x- in the simulation)
     "CO_gf": _M([("CO", 0, 0)], [], "released (gas)"),
     "Cx_f": _M([("C$^{x-}$", 0, 0)], [], "carbide (Li$_2$C$_2$)"),
@@ -63,7 +56,6 @@ MOL = {
     "O2-": _M([("O$^{2-}$", 0, 0)], [], "\u2192 Li$_2$O"),
     "C": _M([("C", 0, 0)], [], "\u2192 carbide C / Li$_2$C$_2$"),
     "CO_f": _M([("CO", 0, 0)], [], ""),
-    "C2H4_f": _M([("C$_2$H$_4$", 0, 0)], [], ""),
 }
 
 
@@ -179,7 +171,7 @@ def _rows_layout(ax, rows, fs, bond_in):
                 pw_, ph_ = mol_wh(MOL[p], s, fs)
                 draw_mol(ax, MOL[p], x + pw_ / 2, y + 0.5 * (1.3 * (fs - 1) / 72), s, fs)
                 x += pw_
-                if j < len(prods) - 1 and "->" not in (p, prods[j + 1]):
+                if j < len(prods) - 1:
                     ax.text(x + 0.08, y + 0.5 * (1.3 * (fs - 1) / 72), "+", ha="center", va="center", fontsize=fs + 1)
                     x += 0.16
 
@@ -193,18 +185,39 @@ def _with_id(key, sid, alias=None):
     return alias or key + "#id"
 
 
-def scheme_ec(ax, fs=6.2, ids=None):
-    """EC -> the two first ring-opening products (what Fig 5 b-e count), each followed (dashed) by the products it
-    goes on to form; ids: {EC, acyl_open, alkyl_open, CO, glycolate, C2H4, CO3} -> species IDs of this run."""
-    ids = ids or {}
+def _formula_tex(formula):
+    """'C3H4O3' -> C$_{3}$H$_{4}$O$_{3}$ (mathtext)."""
+    return "".join(el + (f"$_{{{n}}}$" if n and n != "1" else "") for el, n in re.findall(r"([A-Z][a-z]?)(\d*)", formula))
+
+
+def _charge_tex(q):
+    """Charge of species_ids_lock.csv ('x-', '-', '2-', '2+', '') as superscript mathtext; '' when neutral."""
+    from ..species_labels import charge_text, normalize_charge
+    t = charge_text(normalize_charge(q))
+    return f"$^{{{t.replace('-', chr(0x2212))}}}$" if t else ""
+
+
+def formula_product(formula, charge, sid):
+    """A product drawn by formula, charge and ID only (no structure): the open-chain first products of Fig 5a."""
+    key = f"prod:{sid or formula}"
+    MOL[key] = {"atoms": [(_formula_tex(formula), 0, 0)], "bonds": [], "name": str(sid or ""),
+                "charge": _charge_tex(charge)}
+    return key
+
+
+def scheme_ec(ax, fs=6.2, prods=None):
+    """EC -> the two first products of the ring openings (what Fig 5 b-e count). prods = {'EC', 'acyl', 'alkyl'}:
+    {'id', 'formula', 'charge'} from species_ids_lock.csv (via species_registry.csv). Only the first products are drawn
+    (v6.28): formula, charge and ID; the reaction type is written on the arrow."""
+    prods = prods or {}
     hl = {"acyl": COL[PATH_ACYL], "alkyl": COL[PATH_ALKYL]}
-    ec = _with_id("EC", ids.get("EC"))
-    ac, al = _with_id("EC_acyl", ids.get("acyl_open")), _with_id("EC_alkyl", ids.get("alkyl_open"))
-    co, gl = _with_id("CO_f", ids.get("CO")), _with_id("glyc_f", ids.get("glycolate"))
-    c2, c3 = _with_id("C2H4_f", ids.get("C2H4")), _with_id("CO3_f", ids.get("CO3"))
-    _rows_layout(ax, [(ec, "acyl C\u2013O cleavage\n(carbonyl-first)", COL[PATH_ACYL], [ac, "->", co, gl], hl),
-                      (None, "alkyl O\u2013C cleavage\n(textbook)", COL[PATH_ALKYL], [al, "->", c2, c3], hl)],
-                 fs, 0.30)
+
+    def pr(role):
+        d = prods.get(role) or {}
+        return formula_product(d.get("formula") or "C3H4O3", d.get("charge", ""), d.get("id", ""))
+    ec = _with_id("EC", (prods.get("EC") or {}).get("id"))
+    _rows_layout(ax, [(ec, "acyl C\u2013O cleavage", COL[PATH_ACYL], [pr("acyl")], hl),
+                      (None, "alkyl O\u2013C cleavage", COL[PATH_ALKYL], [pr("alkyl")], hl)], fs, 0.30)
 
 
 def scheme_co(ax, fs=6.0):

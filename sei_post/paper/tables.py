@@ -17,7 +17,7 @@ from ..graph import PRECURSOR_KEYS
 from . import analysis as A
 from .clock import build_clock_tables
 from .smooth import gauss_z
-from .zones import (ZONES, chemical_zones, median_height, sei_boundary, window_profile, zone_of)
+from .zones import (ZONES, median_height, sei_boundary, sei_zones, window_profile, zone_of)
 
 
 def t_end_of(r):
@@ -134,7 +134,7 @@ def build_tables(results, tracks, cfg, pc, src, groups):
         zt_all = np.asarray(r["frames"].get("z_top", np.full(len(t), np.nan)), float)
         m = (t >= te - fw) & (t <= te) & np.isfinite(zt_all)
         z_top_main = float(np.mean(zt_all[m])) if m.any() else np.nan
-        edges_z, how = chemical_zones(prof, z_sei, pc)
+        edges_z, how = sei_zones(z_sei)                # v6.28: thirds of z_sei
         zedges[name] = edges_z
         z, dz = prof["z"], prof["dz"]
         zgrid = z
@@ -164,9 +164,7 @@ def build_tables(results, tracks, cfg, pc, src, groups):
             if not mo.startswith("Li "):
                 mdrows.append({"group": r["group"], "case": name, "species": mo,
                                "median_z_A": median_height(y, z), "n_per_frame": y.sum()})
-        defs = [("composition", edges_z)]
-        if np.isfinite(z_sei) and z_sei > 0:
-            defs.append(("thirds of z_sei", [0.0, z_sei / 3, 2 * z_sei / 3, z_sei]))
+        defs = [("thirds of z_sei", edges_z)]
         for dname, ez in defs:
             if not ez:
                 continue
@@ -178,7 +176,7 @@ def build_tables(results, tracks, cfg, pc, src, groups):
                 crows.append({"group": r["group"], "case": name, "zone_definition": dname, "zone": zn,
                               "z_lo_A": lo, "z_hi_A": hi, "inorganic_atoms": ino, "organic_atoms": org,
                               "inorganic_share": ino / (ino + org) if ino + org > 0 else np.nan})
-                if dname == "composition" and zn != "whole SEI":
+                if dname == "thirds of z_sei" and zn != "whole SEI":
                     nl = prof["li_n_raw"][sel].sum()
                     for ei, el in enumerate(P["cn_elements"]):
                         cnrows.append({"group": r["group"], "case": name, "zone": zn, "element": el,
