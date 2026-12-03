@@ -8,6 +8,12 @@
 
 当前版本：`6.26.0`（`sei_post/__init__.py`）。
 
+## v6.29 更新
+
+- **PaperFig5_carbonyl_first** 改为 a–d 四个子图：a 开环示意，b 开环深度，c 每条轨迹的开环数，d 开环发生的 MD + kMC 时间分布（原图 e）。
+- 原图 d（各电解液的开环高度）单独生成为支撑信息图 **SI_PaperFig5d_opening_height**（SI 目录）。
+- 单图 `panels/PaperFig5d.png` 为新的 d（时间）；旧的 `PaperFig5e` 单图不再生成。
+
 ## v6.28 更新
 
 - **SEI 分区**：论文中的分区改为 z_SEI 的三等分（inner / middle / outer，各为 z_SEI/3）。组成分区（动态规划）已删除；全局 Fig 06 在有 paper 步骤结果时使用与论文相同的分区。

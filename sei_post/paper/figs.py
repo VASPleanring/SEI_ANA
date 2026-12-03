@@ -623,7 +623,7 @@ def panel_5e(ax, S, ctx):
     ax.set_xlim(0, hi + 0.25)
     ax.set_xticks([0.0] + [float(fwd(10.0 ** e)) for e in ex])
     ax.set_xticklabels(["0"] + [f"$10^{{{e}}}$" for e in ex])
-    ax.set_xlabel("MD + kMC time of the ring opening (ps)", fontsize=FS["lab"])
+    ax.set_xlabel("MD + kMC time of the opening (ps)", fontsize=FS["lab"])
     ax.set_ylabel("EC ring openings, all trajectories", fontsize=FS["lab"])
 
 
@@ -691,9 +691,9 @@ NOTES = {
                   "of the two height distributions: p5b_depth_summary.csv). Source: p5b_depth_pooled.csv.",
     "PaperFig5c": "EC ring openings per trajectory by electrolyte: bars = mean, error = SD, dots = trajectories "
                   "(totals and acyl-dominant trajectories: p5a_path_counts_groups.csv). Source: p5a_path_counts_*.csv.",
-    "PaperFig5d": "Opening height (paper.fig5_env_metric) by electrolyte, left half acyl, right half alkyl (median and "
-                  "IQR marked); grey lines: zone edges of the electrolyte. Source: p5a_ec_molecules.csv.",
-    "PaperFig5e": "EC ring openings vs the MD + kMC time of the opening (MD time + kMC waiting times before it), pooled "
+    "SI_PaperFig5d_opening_height": "Opening height (paper.fig5_env_metric) by electrolyte, left half acyl, right half alkyl (median and "
+                  "IQR marked); grey lines: SEI-third edges (z_SEI/3, 2 z_SEI/3) of the electrolyte. Source: p5a_ec_molecules.csv.",
+    "PaperFig5d": "EC ring openings vs the MD + kMC time of the opening (MD time + kMC waiting times before it), pooled "
                   "over all trajectories, acyl up, alkyl down, bins of 0.25 decades; triangles: medians. Source: "
                   "p5a_ec_molecules.csv (t_open_clock_ps).",
 }
@@ -711,6 +711,18 @@ def _fig3_core(S, ctx, fig, gs):
     axd = [fig.add_subplot(gd[0, i]) for i in range(3)]
     panel_3c(axd, S, ctx)
     _letter(axd[0], "c")
+
+
+def figure_si_opening_height(S, ctx, out):
+    """Supporting information (v6.29): opening height per electrolyte, the former panel d of PaperFig5 - violins of the
+    height of the first broken ring bond above the Li surface, acyl left and alkyl right of every electrolyte."""
+    fig = plt.figure(figsize=(84.6 * MM, 72 * MM))             # JACS single column
+    ax = fig.add_subplot(111)
+    panel_5d(ax, S, ctx)
+    path_legend(fig, 0.995)
+    save_figure(fig, os.path.join(out, "SI"), "SI_PaperFig5d_opening_height",
+                [NOTES["SI_PaperFig5d_opening_height"]])
+    plt.close(fig)
 
 
 def _single(stem, fn, size_mm, S, ctx, out, n=None, ratios=None, legend="group"):
@@ -737,7 +749,7 @@ def draw_all(src, out, ctx):
         return _draw_all(src, out, ctx)
 
 
-OBSOLETE_FIGS = ("PaperFig5f", "PaperFig5_carbonyl_first_v620", "PaperFig3_stage_resolved",
+OBSOLETE_FIGS = ("PaperFig5e", "PaperFig5f", "PaperFig5_carbonyl_first_v620", "PaperFig3_stage_resolved",
                  "PaperFig3_growth_", "PaperFigS_time_axis", "PaperFig3d", "PaperFig3e", "SI_PaperFig_FSI",
                  "SI_PaperFig_PF6", "SI_PaperFig_CO_deox")
 
@@ -783,15 +795,14 @@ def _draw_all(src, out, ctx):
     except Exception:
         import traceback
         print(f"[FAIL] SI CO-evolution figure\n{traceback.format_exc()}")
-    # ------------------------------------------------ Figure 5 (a scheme | b depth; c counts | d height; e time)
-    fig = plt.figure(figsize=(W * MM, 200 * MM))             # JACS double column, <= 232.8 mm with caption
-    gs = fig.add_gridspec(3, 2, height_ratios=[1.0, 1.0, 0.85], width_ratios=[1.0, 1.15], hspace=0.45, wspace=0.28,
-                          top=0.95, bottom=0.06, left=0.08, right=0.98)
+    # ------------------------------------------------ Figure 5 (a scheme | b depth ; c counts | d opening time)
+    fig = plt.figure(figsize=(W * MM, 150 * MM))             # JACS double column; <= 232.8 mm with the caption
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.0], width_ratios=[1.0, 1.0], hspace=0.5, wspace=0.32,
+                          top=0.90, bottom=0.08, left=0.08, right=0.98)
     ax = fig.add_subplot(gs[0, 0])
     panel_5a(ax, S, ctx)
     _letter(ax, "a", 0)
-    for pos, fn, l in ((gs[0, 1], panel_5b, "b"), (gs[1, 0], panel_5c, "c"), (gs[1, 1], panel_5d, "d"),
-                       (gs[2, :], panel_5e, "e")):
+    for pos, fn, l in ((gs[0, 1], panel_5b, "b"), (gs[1, 0], panel_5c, "c"), (gs[1, 1], panel_5e, "d")):
         ax = fig.add_subplot(pos)
         fn(ax, S, ctx)
         _letter(ax, l)
@@ -799,6 +810,11 @@ def _draw_all(src, out, ctx):
     save_figure(fig, out, "PaperFig5_carbonyl_first", [NOTES[k] for k in NOTES if k.startswith("PaperFig5")]
                 + [f"C3 decision: {ctx['c3']} ({ctx['c3_reason']})"])
     plt.close(fig)
+    try:                                                     # former panel d (opening height): supporting information
+        figure_si_opening_height(S, ctx, out)
+    except Exception:
+        import traceback
+        print(f"[FAIL] SI opening height\n{traceback.format_exc()}")
     # ------------------------------------------------ single panels
     one = os.path.join(out, "panels")
     for stem, fn, size, n, rat, leg in (
@@ -813,8 +829,7 @@ def _draw_all(src, out, ctx):
             ("PaperFig5a", panel_5a, (150, 60), None, None, None),
             ("PaperFig5b", panel_5b, (150, 65), None, None, "path"),
             ("PaperFig5c", panel_5c, (84.6, 62), None, None, "path"),
-            ("PaperFig5d", panel_5d, (84.6, 62), None, None, "path"),
-            ("PaperFig5e", panel_5e, (177.8, 55), None, None, "path")):
+            ("PaperFig5d", panel_5e, (84.6, 62), None, None, "path")):
         try:
             _single(stem, fn, size, S, ctx, one, n, rat, leg)
         except Exception as exc:

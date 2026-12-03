@@ -95,6 +95,7 @@ def main():
             for r in rows(os.path.join(fig, "source_data", "paper", "p4_zones.csv")) if r.get("z1_A") not in ("", None))),
         ("Fig 5a scheme: first products drawn (paper figure written)",
          os.path.isfile(os.path.join(fig, "paper", "panels", "PaperFig5a.png"))),
+        ("SI opening-height figure written", os.path.isfile(os.path.join(fig, "paper", "SI", "SI_PaperFig5d_opening_height.png"))),
         ("no FAIL in the logs", "[FAIL]" not in log1 + log2 and "Traceback" not in log1 + log2),
     ]
     bad = 0

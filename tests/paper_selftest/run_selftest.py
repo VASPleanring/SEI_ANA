@@ -52,6 +52,7 @@ def main():
               ("inner C from EC:Cc", set(n.get("inner_C_origin", {})) == {"EC:Cc"})]
     ec = D["ec"]
     k = ec[ec["opened"]]["kind"].value_counts().to_dict()
+    checks.append(("SI/SI_PaperFig5d_opening_height.png written", os.path.isfile(os.path.join(figdir, "paper", "SI", "SI_PaperFig5d_opening_height.png"))))
     checks.append(("2 openings across the kMC step", k.get("stage_boundary", 0) == 2))
     checks.append(("every opened EC has an opening zone", ec[ec["opened"]]["zone_open"].notna().all()))
     paper = os.path.join(figdir, "paper")
